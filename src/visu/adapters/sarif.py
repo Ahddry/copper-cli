@@ -8,10 +8,26 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from visu.adapters.taxonomy import derive_latest_owasp, owasp_ids, weaknesses
+from visu.adapters.taxonomy import owasp_categories, owasp_ids, weaknesses
 from visu.fingerprint import assign_fingerprints, read_snippet
 from visu.jsontools import ReportError, as_list, as_object, optional_str, str_tuple
-from visu.model import Finding, Level, Location, Report, Severity, Tool, Weakness
+from visu.model import (
+    Finding,
+    Level,
+    Location,
+    Recommendation,
+    Report,
+    Rule,
+    Scan,
+    ScanError,
+    Severity,
+    Suppression,
+    SuppressionKind,
+    Tool,
+    Weakness,
+)
+from visu.redaction import redact_secrets
+from visu.titles import make_title
 
 NO_LOCATION = "(no location)"
 
@@ -93,21 +109,28 @@ def _score_severity(value: object) -> Severity | None:
     return Severity.LOW if score > 0 else None
 
 
-def _severity(result: dict[str, object], rule: dict[str, object], run: _Run) -> Severity:
-    """Prefer the most precise information: score, tool convention, then SARIF level."""
+def _severity(
+    result: dict[str, object], rule: dict[str, object], run: _Run
+) -> tuple[Severity, str | None]:
+    """Prefer the most precise information: score, tool convention, then SARIF level.
+
+    Return the severity and the value of the scanner it comes from.
+    """
     properties = _obj(rule.get("properties"))
-    score = _score_severity(
-        _obj(result.get("properties")).get("security-severity")
-        or properties.get("security-severity")
+    raw = _obj(result.get("properties")).get("security-severity") or properties.get(
+        "security-severity"
     )
+    score = _score_severity(raw)
     if score:
-        return score
+        return score, str(raw)
     if run.tool.name.lower() == "gosec":
         for tag in str_tuple(properties.get("tags")):
             if tag in _GOSEC_SEVERITIES:
-                return _GOSEC_SEVERITIES[tag]
+                return _GOSEC_SEVERITIES[tag], tag
     level = result.get("level") or _obj(rule.get("defaultConfiguration")).get("level")
-    return _LEVELS.get(level if isinstance(level, str) else "", Severity.MEDIUM)
+    if isinstance(level, str) and level in _LEVELS:
+        return _LEVELS[level], level
+    return Severity.MEDIUM, None
 
 
 def _cwe(result: dict[str, object], rule: dict[str, object], run: _Run) -> tuple[Weakness, ...]:
@@ -191,21 +214,73 @@ def _finding(result: dict[str, object], run: _Run) -> Finding:
         language = _LANGUAGES.get(PurePosixPath(location.path).suffix.lstrip(".").lower())
     cwe = _cwe(result, rule, run)
     reported = owasp_ids(tag for tag in tags if "owasp" in tag.lower())
-    derived = derive_latest_owasp(reported, cwe)
+    severity, original = _severity(result, rule, run)
     return Finding(
-        rule_id=rule_id,
-        severity=_severity(result, rule, run),
+        rule=Rule(id=rule_id, name=optional_str(rule.get("name")), url=help_uri),
+        title=make_title(
+            _text(rule.get("shortDescription")), optional_str(rule.get("name")), rule_id
+        ),
+        severity=severity,
+        original_severity=original,
         message=_message(result, rule),
         location=location,
         snippet=snippet,
         cwe=cwe,
-        owasp=(*derived, *reported),
-        owasp_derived=derived,
+        owasp=owasp_categories(reported, cwe),
         confidence=Level(precision) if precision in set(Level) else None,
-        references=(help_uri,) if help_uri else (),
         technologies=(language,) if language else (),
-        suppressed=bool(_items(result.get("suppressions"))),
+        references=(help_uri,) if help_uri else (),
+        recommendation=_recommendation(result),
+        suppression=_suppression(result),
     )
+
+
+def _recommendation(result: dict[str, object]) -> Recommendation | None:
+    """Read the first fix proposed for a result."""
+    fix = next(iter(_items(result.get("fixes"))), {})
+    inserted = [
+        text
+        for change in _items(fix.get("artifactChanges"))
+        for replacement in _items(change.get("replacements"))
+        if (text := _text(replacement.get("insertedContent")))
+    ]
+    description = _text(fix.get("description"))
+    if not description and not inserted:
+        return None
+    return Recommendation(description, "\n".join(inserted) or None)
+
+
+def _suppression(result: dict[str, object]) -> Suppression | None:
+    """Read the first suppression of a result."""
+    entries = _items(result.get("suppressions"))
+    if not entries:
+        return None
+    in_source = entries[0].get("kind") == "inSource"
+    kind = SuppressionKind.IN_SOURCE if in_source else SuppressionKind.EXTERNAL
+    return Suppression(kind, optional_str(entries[0].get("justification")))
+
+
+def _errors(run: dict[str, object]) -> list[ScanError]:
+    """List the problems the tool reported while running."""
+    notifications = [
+        item
+        for invocation in _items(run.get("invocations"))
+        for item in _items(invocation.get("toolExecutionNotifications"))
+        if item.get("level") in {"error", "warning"}
+    ]
+    errors = []
+    for item in notifications:
+        first = next(iter(_items(item.get("locations"))), {})
+        artifact = _obj(_obj(first.get("physicalLocation")).get("artifactLocation"))
+        errors.append(
+            ScanError(
+                message=_text(item.get("message")) or "unknown error",
+                level=optional_str(item.get("level")),
+                type=optional_str(_obj(item.get("descriptor")).get("id")),
+                path=optional_str(artifact.get("uri")),
+            )
+        )
+    return errors
 
 
 def _run_context(data: dict[str, object], source_root: Path | None) -> _Run:
@@ -251,20 +326,23 @@ def parse_sarif(data: object, source_root: Path | None = None) -> Report:
         raise ReportError(f"Unsupported SARIF version: {document.get('version')!r}")
     tools: list[Tool] = []
     findings: list[Finding] = []
+    errors: list[ScanError] = []
     for raw in as_list(document.get("runs"), "runs"):
         run_data = as_object(raw, "runs[]")
         run = _run_context(run_data, source_root)
         tools.append(run.tool)
+        errors += _errors(run_data)
         findings += [
             _finding(result, run)
             for result in _items(run_data.get("results"))
             if result.get("kind", "fail") == "fail"
         ]
     names = ", ".join(dict.fromkeys(tool.name for tool in tools)) or "unknown"
-    return Report(
+    scan = Scan(
         tool=Tool(names, tools[0].version if len(tools) == 1 else None),
-        findings=assign_fingerprints(findings),
         scanned_paths=tuple(
             dict.fromkeys(f.location.path for f in findings if f.location.start_line > 0)
         ),
+        errors=tuple(errors),
     )
+    return Report(scan=scan, findings=redact_secrets(assign_fingerprints(findings)))

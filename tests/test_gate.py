@@ -6,7 +6,17 @@ import pytest
 
 from visu.cli import main
 from visu.gate import Thresholds, evaluate
-from visu.model import Finding, Location, Report, Severity, Tool
+from visu.model import (
+    Finding,
+    Location,
+    Report,
+    Rule,
+    Scan,
+    Severity,
+    Suppression,
+    SuppressionKind,
+    Tool,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -14,9 +24,19 @@ FIXTURES = Path(__file__).parent / "fixtures"
 def report(*severities: Severity, suppressed: int = 0) -> Report:
     """Make a report with the given severities, plus suppressed High findings."""
     location = Location("a.py", 1)
-    findings = [Finding("r", severity, "m", location) for severity in severities]
-    findings += [Finding("r", Severity.HIGH, "m", location, suppressed=True)] * suppressed
-    return Report(Tool("t"), tuple(findings))
+    findings = [
+        Finding(rule=Rule("r"), title="t", severity=severity, message="m", location=location)
+        for severity in severities
+    ]
+    silenced = Finding(
+        rule=Rule("r"),
+        title="t",
+        severity=Severity.HIGH,
+        message="m",
+        location=location,
+        suppression=Suppression(SuppressionKind.IN_SOURCE),
+    )
+    return Report(scan=Scan(tool=Tool("t")), findings=(*findings, *[silenced] * suppressed))
 
 
 @pytest.mark.parametrize(("limit", "passed"), [(1, False), (2, True), (3, True)])

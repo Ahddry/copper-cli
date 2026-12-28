@@ -40,7 +40,7 @@ def read_snippet(source_root: Path, location: Location) -> str | None:
 
 def _digest(finding: Finding, code: str) -> str:
     """Hash the parts identifying a finding, encoded so that they cannot bleed into each other."""
-    identity = json.dumps([finding.rule_id, finding.location.path, normalise_code(code)])
+    identity = json.dumps([finding.rule.id, finding.location.path, normalise_code(code)])
     return hashlib.sha256(identity.encode("utf-8", errors="surrogatepass")).hexdigest()
 
 

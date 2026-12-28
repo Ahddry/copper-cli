@@ -6,7 +6,7 @@ import pytest
 
 from visu.adapters.sarif import parse_sarif
 from visu.jsontools import ReportError, load_json
-from visu.model import Level, Severity, Weakness
+from visu.model import Level, Severity, Suppression, SuppressionKind, Weakness
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -62,7 +62,7 @@ def test_keeps_results_without_location_and_flags_suppressions() -> None:
     }
     (finding,) = parse_sarif(sarif({"id": "r1"}, result)).findings
     assert (finding.location.start_line, finding.fingerprint) == (0, None)
-    assert finding.suppressed
+    assert finding.suppression == Suppression(SuppressionKind.IN_SOURCE)
     assert parse_sarif(sarif({"id": "r1"}, {**result, "kind": "pass"})).findings == ()
 
 

@@ -70,7 +70,7 @@ def severity_section(report: Report) -> Section:
 
 def _owasp(title: str, findings: list[Finding], editions: tuple[str, ...]) -> Section:
     """Count OWASP categories: the first edition in full, the others only where they match."""
-    counts = Counter(o for f in findings for o in f.owasp if o[-4:] in editions)
+    counts = Counter(o.id for f in findings for o in f.owasp if o.id[-4:] in editions)
     listed = OWASP_EDITIONS[editions[0]]
     others = sorted((k for k in counts if k not in listed), key=lambda k: (-int(k[-4:]), k))
     keys = [*listed, *others] if counts else []
@@ -97,12 +97,14 @@ def _other_editions(findings: list[Finding]) -> str | None:
     """Point at the categories that the latest-edition table does not show."""
     latest = OWASP_LATEST_EDITION
     older = [e for e in OWASP_EDITIONS if e != latest]
-    present = [e for e in older if any(o.endswith(e) for f in findings for o in f.owasp)]
+    present = [e for e in older if any(o.id.endswith(e) for f in findings for o in f.owasp)]
     if not present:
         return None
     listed = ", ".join(f"{edition} (--owasp-{edition})" for edition in present)
     note = f"Other OWASP editions reported: {listed}."
-    missing = sum(bool(f.owasp) and not any(o.endswith(latest) for o in f.owasp) for f in findings)
+    missing = sum(
+        bool(f.owasp) and not any(o.id.endswith(latest) for o in f.owasp) for f in findings
+    )
     if missing:
         note += f" Findings without a {latest} category: {missing}."
     return note
@@ -141,8 +143,8 @@ def notices(report: Report) -> list[str]:
     suppressed = sum(f.suppressed for f in report.findings)
     if suppressed:
         messages.append(f"{suppressed} suppressed findings are not counted.")
-    if report.scan_errors:
+    if report.scan.errors:
         messages.append(
-            f"{len(report.scan_errors)} scan errors: some files may not be fully analysed."
+            f"{len(report.scan.errors)} scan errors: some files may not be fully analysed."
         )
     return messages

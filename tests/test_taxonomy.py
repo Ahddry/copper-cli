@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from visu.adapters.taxonomy import derive_latest_owasp
+from visu.adapters.taxonomy import owasp_categories
 from visu.model import Weakness
 from visu.referential import OWASP_2025_BY_CWE, OWASP_TOP10_2025
 
@@ -18,16 +18,16 @@ def test_mapping_matches_the_counts_published_by_owasp() -> None:
 @pytest.mark.parametrize(
     ("reported", "cwe", "expected"),
     [
-        ((), "CWE-79", ("A05:2025",)),
-        (("A01:2017",), "CWE-327", ("A04:2025",)),
-        (("A10:2021",), None, ("A01:2025",)),
-        (("A02:2025",), "CWE-79", ()),
-        ((), "CWE-400", ()),
+        ((), "CWE-79", [("A05:2025", "cwe")]),
+        (("A01:2017",), "CWE-327", [("A04:2025", "cwe"), ("A01:2017", "scanner")]),
+        (("A10:2021",), None, [("A01:2025", "category"), ("A10:2021", "scanner")]),
+        (("A02:2025",), "CWE-79", [("A02:2025", "scanner")]),
+        ((), "CWE-400", []),
     ],
 )
 def test_derives_the_latest_category(
-    reported: tuple[str, ...], cwe: str | None, expected: tuple[str, ...]
+    reported: tuple[str, ...], cwe: str | None, expected: list[tuple[str, str]]
 ) -> None:
-    """The scanner's own latest category wins over the CWE; an older category is last."""
+    """The scanner's own latest category wins, then the CWE, then an older category."""
     weaknesses = (Weakness(cwe),) if cwe else ()
-    assert derive_latest_owasp(reported, weaknesses) == expected
+    assert [(o.id, o.origin) for o in owasp_categories(reported, weaknesses)] == expected

@@ -15,6 +15,10 @@ uv run ruff check src tests
 uv run mypy
 ```
 
+### Report format
+
+The native JSON report is described in [docs/datamodel.md](docs/datamodel.md) (in French), with a commented example. Detected secrets are masked in it.
+
 ### Finding fingerprints
 
 A fingerprint identifies a finding from one scan to the next. It is built from the rule identifier, the file path and the matched lines, ignoring indentation, repeated spaces and blank lines. Line numbers are not used. Identical matches in one file are numbered from top to bottom.
@@ -81,11 +85,23 @@ A report with scan errors may be incomplete: they are listed as a warning and do
 
 
 
-### 3.1. Description
+## 3. visu normalize
+
+Completes a report and writes it in the native format. It is meant for reports written by hand or by an agent, and also converts Semgrep and SARIF reports.
+
+```bash
+uv run visu normalize audit.json --source path/to/code -o audit.json
+```
+
+It computes fingerprints from the sources, adds missing OWASP 2025 categories and masks secrets. The sources must be in the state that was audited. Without `--source`, no fingerprint is computed.
+
+## 4. semgrep-custom
+
+### 4.1. Description
 
 A custom installation of semgrep that includes a set of custom rules as well as the ***visu-semgrep-ci*** tool. It is designed to be used in a CI/CD pipeline.
 
-### 3.2. Usage
+### 4.2. Usage
 
 ```bash
 # With the Python script
@@ -94,7 +110,7 @@ python3 semgrep-custom.py <path_to_semgrep_report.json> <output_file>
 ./semgrep-custom.sh <path_to_semgrep_report.json> <output_file>
 ```
 
-### 3.3. Example
+### 4.3. Example
 
 ```yaml
 # Example with a GitHub Actions workflow file
@@ -121,13 +137,13 @@ jobs:
 
 ![Example](./images/semgrep-custom_example.png)
 
-## 4. sast-parser
+## 5. sast-parser
 
-### 4.1. Description
+### 5.1. Description
 
 A script that reads a semgrep-report json file or a sarif report file from a SAST tool, parse it as a normalised json file and sends if possible the report to a NoSQL MongoDB database. It is designed to be used in a CI/CD pipeline.
 
-### 4.2. Usage
+### 5.2. Usage
 
 To use the tool, you need to have a MongoDB database running with a collection named `reports` and another named `projects`.
 
@@ -149,7 +165,7 @@ In your CI/CD environment, you need to set the following environment variables:
 python3 sast-parser.py <path_to_report.json|sarif>
 ```
 
-### 4.3. Example
+### 5.3. Example
 
 ```yaml
 # Example with a GitHub Actions workflow file
@@ -242,13 +258,13 @@ jobs:
                   path: parsed_file.json
 ```
 
-## 5. sbom-parser
+## 6. sbom-parser
 
-### 5.1. Description
+### 6.1. Description
 
 A script that reads a sbom file and/or an SCA report file from **Depscan**, and sends if possible the report to a NoSQL MongoDB database. It is designed to be used in a CI/CD pipeline.
 
-### 5.2. Usage
+### 6.2. Usage
 
 To use the tool, you need to have a MongoDB database running with a collection named `sca` and another named `projects`.
 
@@ -270,7 +286,7 @@ In your CI/CD environment, you need to set the following environment variables:
 python3 sbom-parser.py <path_to_sbom.json> <path_to_sca.json>
 ```
 
-### 5.3. Example
+### 6.3. Example
 
 ```yaml
 # Example with a GitHub Actions workflow file

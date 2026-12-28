@@ -2,7 +2,7 @@
 
 from pathlib import Path, PurePosixPath
 
-from visu.adapters.taxonomy import derive_latest_owasp, owasp_ids, weaknesses
+from visu.adapters.taxonomy import owasp_categories, owasp_ids, weaknesses
 from visu.fingerprint import assign_fingerprints, read_snippet
 from visu.jsontools import (
     ReportError,
@@ -13,7 +13,22 @@ from visu.jsontools import (
     optional_str,
     str_tuple,
 )
-from visu.model import Finding, Level, Location, Report, Severity, Tool
+from visu.model import (
+    Finding,
+    Level,
+    Location,
+    Recommendation,
+    Report,
+    Rule,
+    Scan,
+    ScanError,
+    Severity,
+    Suppression,
+    SuppressionKind,
+    Tool,
+)
+from visu.redaction import redact_secrets
+from visu.titles import make_title
 
 # Placeholder written by Semgrep OSS instead of the matched code.
 _HIDDEN = "requires login"
@@ -61,24 +76,47 @@ def _finding(value: object, source_root: Path | None, where: str) -> Finding:
         snippet = read_snippet(source_root, location)
 
     cwe = weaknesses(str_tuple(metadata.get("cwe")))
-    reported = owasp_ids(str_tuple(metadata.get("owasp")))
-    derived = derive_latest_owasp(reported, cwe)
+    fix = optional_str(extra.get("fix"))
+    ignored = extra.get("is_ignored") is True
+    rule_id = as_str(result.get("check_id"), f"{where}.check_id")
+    described = optional_str(metadata.get("shortDescription")) or optional_str(
+        metadata.get("title")
+    )
     return Finding(
-        rule_id=as_str(result.get("check_id"), f"{where}.check_id"),
+        rule=Rule(
+            id=rule_id,
+            url=optional_str(metadata.get("shortlink")) or optional_str(metadata.get("source")),
+        ),
+        title=make_title(described, None, rule_id),
         severity=_SEVERITIES[severity],
+        original_severity=severity,
         message=as_str(extra.get("message"), f"{where}.extra.message"),
         location=location,
         snippet=snippet,
         cwe=cwe,
-        owasp=(*derived, *reported),
-        owasp_derived=derived,
+        owasp=owasp_categories(owasp_ids(str_tuple(metadata.get("owasp"))), cwe),
         confidence=_level(metadata.get("confidence")),
         likelihood=_level(metadata.get("likelihood")),
         impact=_level(metadata.get("impact")),
-        references=str_tuple(metadata.get("references")),
         vulnerability_classes=str_tuple(metadata.get("vulnerability_class")),
         technologies=str_tuple(metadata.get("technology")),
-        suppressed=extra.get("is_ignored") is True,
+        references=str_tuple(metadata.get("references")),
+        recommendation=Recommendation(replacement=fix) if fix else None,
+        suppression=Suppression(SuppressionKind.IN_SOURCE) if ignored else None,
+    )
+
+
+def _error(value: object) -> ScanError:
+    """Convert one entry of the 'errors' list, whose type may carry extra data."""
+    error = as_object(value, "errors[]")
+    kind = error.get("type")
+    if isinstance(kind, list):
+        kind = next(iter(str_tuple(kind)), None)
+    return ScanError(
+        message=optional_str(error.get("message")) or "unknown error",
+        level=optional_str(error.get("level")),
+        type=optional_str(kind),
+        path=optional_str(error.get("path")),
     )
 
 
@@ -94,13 +132,10 @@ def parse_semgrep(data: object, source_root: Path | None = None) -> Report:
     ]
     paths = as_object(document.get("paths", {}), "paths")
     errors = as_list(document.get("errors", []), "errors")
-    return Report(
+    scan = Scan(
+        started_at=optional_str(document.get("date_time")),
         tool=Tool("semgrep", optional_str(document.get("version"))),
-        findings=assign_fingerprints(findings),
-        scanned_at=optional_str(document.get("date_time")),
         scanned_paths=str_tuple(paths.get("scanned")),
-        scan_errors=tuple(
-            optional_str(as_object(error, "errors[]").get("message")) or "unknown error"
-            for error in errors
-        ),
+        errors=tuple(_error(error) for error in errors),
     )
+    return Report(scan=scan, findings=redact_secrets(assign_fingerprints(findings)))

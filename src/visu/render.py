@@ -102,9 +102,9 @@ def render(
     """
     console = fmt is Format.CONSOLE
     colour = colour and console
-    header = " ".join(filter(None, [report.tool.name, report.tool.version]))
-    if report.scanned_at:
-        header += f", scanned on {report.scanned_at}"
+    header = " ".join(filter(None, [report.scan.tool.name, report.scan.tool.version]))
+    if report.scan.started_at:
+        header += f", scanned on {report.scan.started_at}"
     blocks = [f"{'🤖 ' if console else ''}Scanner: {clean(header, fmt)}"]
     grid = "rounded_grid" if console else None
     blocks.append(_table(severity_section(report), fmt, colour, verbose, grid))

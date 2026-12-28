@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "report_id": "test",
+    "scan": {"tool": {"name": "manual"}},
+    "findings": [
+        {
+            "rule": {"id": "manual-review/cwe-89"},
+            "title": "SQL injection",
+            "severity": "high",
+            "message": "m",
+            "location": {"path": "a.py", "start_line": 1}
+        }
+    ]
+}
