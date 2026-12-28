@@ -33,7 +33,6 @@ target-version = "py312"
 extend-exclude = [
     "sast-parser.py",
     "sbom-parser.py",
-    "semgrep-custom.py",
     # Sample code analysed by the tests.
     "tests/fixtures/project",
 ]
