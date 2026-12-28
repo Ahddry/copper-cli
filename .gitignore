@@ -151,6 +151,9 @@ dmypy.json
 # pytype static type analyzer
 .pytype/
 
+# ruff
+.ruff_cache/
+
 # Cython debug symbols
 cython_debug/
 
@@ -171,3 +174,5 @@ dist.sh
 # webapp
 web-viewer
 parsed_file.json
+
+/examples
