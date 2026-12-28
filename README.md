@@ -52,7 +52,34 @@ When a scanner gives no 2025 category, it is computed from the CWE, using the [O
 
 Suppressed findings (`nosemgrep`, SARIF suppressions) are not counted; their number is shown apart. The command exits with 0 on success and 2 when the report cannot be read.
 
-## 3. semgrep-custom
+## 2. visu gate
+
+Checks a report (same formats as `visu show`) against limits on High and Critical findings. Suppressed findings are not counted.
+
+```bash
+uv run visu gate report.json --max-high 5                                    # Warns only
+uv run visu gate report.json --max-high 5 --enforce                          # Blocks
+uv run visu gate report.json --max-high-percent 20 --min-high 3 --enforce
+```
+
+| Option | Effect |
+|---|---|
+| `--max-high` | Exceeded when there are more findings than this number |
+| `--max-high-percent` | Exceeded when their share of all findings is above this percentage |
+| `--min-high` | Applies the percentage only from this number of findings |
+| `--enforce` | Makes an exceeded limit block the pipeline |
+
+At least one of `--max-high` or `--max-high-percent` is required. When both are given, exceeding either one fails the gate.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Within the limits, or exceeded without `--enforce` |
+| 1 | Blocked: a limit is exceeded and `--enforce` is set |
+| 2 | Unreadable report or invalid options |
+
+A report with scan errors may be incomplete: they are listed as a warning and do not change the result.
+
+
 
 ### 3.1. Description
 
