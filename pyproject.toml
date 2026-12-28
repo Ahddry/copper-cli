@@ -4,13 +4,19 @@ version = "1.0.0.dev0"
 description = "Tools to run, read, track and upload SAST and SCA reports"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "tabulate>=0.10.0",
+]
+
+[project.scripts]
+visu = "visu.cli:main"
 
 [dependency-groups]
 dev = [
     "mypy>=2.5.0",
     "pytest",
     "ruff",
+    "types-tabulate>=0.10.0.20261223",
 ]
 
 [build-system]
@@ -28,8 +34,6 @@ extend-exclude = [
     "sast-parser.py",
     "sbom-parser.py",
     "semgrep-custom.py",
-    "visu-semgrep-ci.py",
-    "visu-semgrep.py",
     # Sample code analysed by the tests.
     "tests/fixtures/project",
 ]

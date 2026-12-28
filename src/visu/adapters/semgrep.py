@@ -1,8 +1,8 @@
 """Read the JSON report of Semgrep (and compatible engines)."""
 
-import re
 from pathlib import Path, PurePosixPath
 
+from visu.adapters.taxonomy import derive_latest_owasp, owasp_ids, weaknesses
 from visu.fingerprint import assign_fingerprints, read_snippet
 from visu.jsontools import (
     ReportError,
@@ -27,25 +27,6 @@ _SEVERITIES = {
     "LOW": Severity.LOW,
     "INFO": Severity.LOW,
 }
-
-_CWE = re.compile(r"CWE-\d+", re.IGNORECASE)
-_OWASP = re.compile(r"A0?(\d{1,2})\s*:\s*(\d{4})", re.IGNORECASE)
-
-
-def _cwe_ids(value: object) -> tuple[str, ...]:
-    """Reduce 'CWE-79: description' entries to unique 'CWE-79' identifiers."""
-    found = (match.group().upper() for item in str_tuple(value) for match in _CWE.finditer(item))
-    return tuple(dict.fromkeys(found))
-
-
-def _owasp_ids(value: object) -> tuple[str, ...]:
-    """Reduce 'A3:2017 - Injection' entries to unique 'A03:2017' identifiers."""
-    found = (
-        f"A{int(match[1]):02d}:{match[2]}"
-        for item in str_tuple(value)
-        for match in _OWASP.finditer(item)
-    )
-    return tuple(dict.fromkeys(found))
 
 
 def _level(value: object) -> Level | None:
@@ -79,20 +60,25 @@ def _finding(value: object, source_root: Path | None, where: str) -> Finding:
     if snippet is None and source_root is not None:
         snippet = read_snippet(source_root, location)
 
+    cwe = weaknesses(str_tuple(metadata.get("cwe")))
+    reported = owasp_ids(str_tuple(metadata.get("owasp")))
+    derived = derive_latest_owasp(reported, cwe)
     return Finding(
         rule_id=as_str(result.get("check_id"), f"{where}.check_id"),
         severity=_SEVERITIES[severity],
         message=as_str(extra.get("message"), f"{where}.extra.message"),
         location=location,
         snippet=snippet,
-        cwe=_cwe_ids(metadata.get("cwe")),
-        owasp=_owasp_ids(metadata.get("owasp")),
+        cwe=cwe,
+        owasp=(*derived, *reported),
+        owasp_derived=derived,
         confidence=_level(metadata.get("confidence")),
         likelihood=_level(metadata.get("likelihood")),
         impact=_level(metadata.get("impact")),
         references=str_tuple(metadata.get("references")),
         vulnerability_classes=str_tuple(metadata.get("vulnerability_class")),
         technologies=str_tuple(metadata.get("technology")),
+        suppressed=extra.get("is_ignored") is True,
     )
 
 

@@ -12,6 +12,7 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run pytest
 uv run ruff check src tests
+uv run mypy
 ```
 
 ### Finding fingerprints
@@ -22,51 +23,34 @@ A finding is considered new when the matched lines are edited, or when the file 
 
 Semgrep OSS does not include the matched code in its reports, so it has to be read from the scanned sources. Without them, findings get no fingerprint.
 
-## 1. visu-semgrep
+## 1. visu show
 
-### 1.1. Description
-
-A tool that reads a semgrep-report json file and displays the results in a more readable way in the CLI.
-
-### 1.2. Usage
+Summarises a Semgrep JSON report, a SARIF 2.1.0 report (gosec, Depscan, etc.) or a native `visu` report. The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.
 
 ```bash
-# With the Python script
-python3 visu-semgrep.py --all <path_to_semgrep_report.json>
-# With the Bash script
-./visu-semgrep.sh --all <path_to_semgrep_report.json>
+uv run visu show report.json                 # Severity summary
+uv run visu show -a results.sarif            # Every section
+uv run visu show -a -F markdown report.json >> "$GITHUB_STEP_SUMMARY"
+uv run visu show report.json -a -F text -o summary.txt
 ```
 
-> ℹ️ Note: The `-a` or `--all` will execute all the available options. If you want to get a list of the available options, you can use the `-h` or `--help` flag.
+| Option | Effect |
+|---|---|
+| `-a`, `--all` | Every section, with the latest OWASP edition only |
+| `-l`, `--languages` | Impacted languages and technologies |
+| `-O`, `--owasp`, `--owasp-2025` | OWASP Top 10:2025 (latest edition) |
+| `--owasp-2021`, `--owasp-2017` | An older edition, as reported by the scanner |
+| `--owasp-all` | Every edition in one table |
+| `-c`, `--cwe` | CWE weaknesses, and how many findings are in the CWE Top 25 (2026) |
+| `-f`, `--files` | Files with vulnerabilities |
+| `-C`, `--vuln-class` | Vulnerability classes (Semgrep) |
+| `-V`, `--verbose` | Also show empty sections and notes without information, hidden by default |
+| `-F`, `--format` | `console` (default), `text` or `markdown` |
+| `-o`, `--output` | Write to a file instead of the console |
 
-#### Available options
+When a scanner gives no 2025 category, it is computed from the CWE, using the [OWASP mapping](https://top10.owasp.org/2025). Without a usable CWE, the closest 2025 category of an older one is used. Older categories are kept. A note under the 2025 table tells when other editions are reported.
 
-![visu-semgrep help](./images/visu-semgrep_help.png)
-
-### 1.3 Example
-
-![visu-semgrep Example](./images/visu-semgrep_example.png)
-
-## 2. visu-semgrep-ci
-
-### 2.1. Description
-
-A tool that reads a semgrep-report json file and displays the results in a more readable way in the CLI and in a text file. This tool is designed to be used in a CI/CD pipeline.
-
-### 2.2. Usage
-
-```bash
-# With the Python script
-python3 visu-semgrep-ci.py --all <path_to_semgrep_report.json> <output_file>
-# With the Bash script
-./visu-semgrep-ci.sh --all <path_to_semgrep_report.json> <output_file>
-```
-
-> ℹ️ Note: The `-a` or `--all` will execute all the available options. If you want to get a list of the available options, you can use the `-h` or `--help` flag.
-
-### 2.3. Example output
-
-![visu-semgrep-ci Example](./images/visu-semgrep-ci_example.png)
+Suppressed findings (`nosemgrep`, SARIF suppressions) are not counted; their number is shown apart. The command exits with 0 on success and 2 when the report cannot be read.
 
 ## 3. semgrep-custom
 

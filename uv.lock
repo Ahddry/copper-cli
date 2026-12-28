@@ -333,6 +333,24 @@ wheels = [
 ]
 
 [[package]]
+name = "tabulate"
+version = "0.10.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/58/8c37dea7bbf769b20d58e7ace7e5edfe65b849442b00ffcdd56be88697c6/tabulate-0.10.0.tar.gz", hash = "sha256:e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d", size = 91754, upload-time = "2026-03-04T18:55:34.402Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/55/db07de81b5c630da5cbf5c7df646580ca26dfaefa593667fc6f2fe016d2e/tabulate-0.10.0-py3-none-any.whl", hash = "sha256:f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3", size = 39814, upload-time = "2026-03-04T18:55:31.284Z" },
+]
+
+[[package]]
+name = "types-tabulate"
+version = "0.10.0.20261223"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/b4/72bdfc3e5d34b1235fdbe44709ff87de790a558369be3b5752f285db319a/types_tabulate-0.10.0.20261223.tar.gz", hash = "sha256:d98addc315da558b44e3724b65cda7d5f99c4bd37001de1c831449f5e4db1336", size = 8856, upload-time = "2026-12-23T07:58:49.36Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1f/c9/0993e0dcb27a66d7b01afd14781b94321ac171858c0ec80550fbf8434b73/types_tabulate-0.10.0.20261223-py3-none-any.whl", hash = "sha256:f35c9a0fef011de3d94f3ff95c42e298970b69f283aaa484560497893e4413c0", size = 8305, upload-time = "2026-12-23T07:58:48.699Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -345,19 +363,25 @@ wheels = [
 name = "visu"
 version = "1.0.0.dev0"
 source = { editable = "." }
+dependencies = [
+    { name = "tabulate" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "types-tabulate" },
 ]
 
 [package.metadata]
+requires-dist = [{ name = "tabulate", specifier = ">=0.10.0" }]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "types-tabulate", specifier = ">=0.10.0.20261223" },
 ]
