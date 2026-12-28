@@ -171,3 +171,5 @@ dist.sh
 # webapp
 web-viewer
 parsed_file.json
+
+/examples
