@@ -4,7 +4,7 @@ Tools fill SARIF very differently, so each piece of information is searched in e
 specification (or a widespread convention) allows.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
@@ -30,6 +30,8 @@ from visu.redaction import redact_secrets
 from visu.titles import make_title
 
 NO_LOCATION = "(no location)"
+# Key under which our own SARIF export stores fingerprints.
+FINGERPRINT_KEY = "visu/v1"
 
 _LEVELS = {
     "error": Severity.HIGH,
@@ -326,17 +328,19 @@ def parse_sarif(data: object, source_root: Path | None = None) -> Report:
         raise ReportError(f"Unsupported SARIF version: {document.get('version')!r}")
     tools: list[Tool] = []
     findings: list[Finding] = []
+    known: list[str | None] = []
     errors: list[ScanError] = []
     for raw in as_list(document.get("runs"), "runs"):
         run_data = as_object(raw, "runs[]")
         run = _run_context(run_data, source_root)
         tools.append(run.tool)
         errors += _errors(run_data)
-        findings += [
-            _finding(result, run)
-            for result in _items(run_data.get("results"))
-            if result.get("kind", "fail") == "fail"
-        ]
+        for result in _items(run_data.get("results")):
+            if result.get("kind", "fail") != "fail":
+                continue
+            findings.append(_finding(result, run))
+            stored = _obj(result.get("partialFingerprints")).get(FINGERPRINT_KEY)
+            known.append(optional_str(stored) if source_root is None else None)
     names = ", ".join(dict.fromkeys(tool.name for tool in tools)) or "unknown"
     scan = Scan(
         tool=Tool(names, tools[0].version if len(tools) == 1 else None),
@@ -345,4 +349,8 @@ def parse_sarif(data: object, source_root: Path | None = None) -> Report:
         ),
         errors=tuple(errors),
     )
-    return Report(scan=scan, findings=redact_secrets(assign_fingerprints(findings)))
+    identified = [
+        replace(finding, fingerprint=stored) if stored else finding
+        for finding, stored in zip(assign_fingerprints(findings), known, strict=True)
+    ]
+    return Report(scan=scan, findings=redact_secrets(identified))

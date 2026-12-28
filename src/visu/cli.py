@@ -13,6 +13,9 @@ from visu.loader import load_report
 from visu.model import report_to_dict
 from visu.normalize import normalise_report
 from visu.render import Format, render
+from visu.rulesets import CHOICES, DEFAULT
+from visu.sarif_export import report_to_sarif
+from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
 
 _DETAIL_FLAGS = {
@@ -59,6 +62,22 @@ def build_parser() -> argparse.ArgumentParser:
     normalize.add_argument("report", type=Path)
     normalize.add_argument("--source", type=Path, help="directory of the audited code")
     normalize.add_argument("-o", "--output", type=Path, help="may be the report itself")
+
+    scanning = commands.add_parser("scan", help="scan code with Opengrep or Semgrep")
+    scanning.add_argument("target", nargs="?", type=Path, default=Path("."))
+    scanning.add_argument(
+        "-e", "--engine", type=Engine, choices=list(Engine), default=Engine.OPENGREP
+    )
+    scanning.add_argument(
+        "-r",
+        "--rules",
+        action="append",
+        choices=CHOICES,
+        help=f"rule set, repeatable; '{DEFAULT}' alone when not given",
+    )
+    scanning.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
+    scanning.add_argument("-o", "--output", type=Path, help="default: visu-report.<format>")
+    scanning.add_argument("-q", "--quiet", action="store_true", help="print nothing on success")
     return parser
 
 
@@ -105,18 +124,34 @@ def _gate(args: argparse.Namespace) -> int:
     return 1 if args.enforce and not result.passed else 0
 
 
+def _write(path: Path, document: dict[str, object]) -> None:
+    """Write a JSON document, replacing the file only once it is fully written."""
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_text(json.dumps(document, indent=4, ensure_ascii=False) + "\n", "utf-8")
+    temporary.replace(path)
+
+
+def _scan(args: argparse.Namespace) -> int:
+    """Scan, save the report and summarise it. Findings do not change the exit code."""
+    report = scan(args.target, args.engine, args.rules or [DEFAULT])
+    output = args.output or Path(f"visu-report.{args.format}")
+    _write(output, report_to_sarif(report) if args.format == "sarif" else report_to_dict(report))
+    if not args.quiet:
+        colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        sys.stdout.write(render(report, [], Format.CONSOLE, colour))
+        print(f"Report saved to {output}")
+    return 0
+
+
 def _normalize(args: argparse.Namespace) -> int:
     """Write the completed report, replacing the file only once it is fully written."""
     if args.source is not None and not args.source.is_dir():
         raise ReportError(f"--source is not a directory: {args.source}")
     report, changes = normalise_report(load_report(args.report, args.source), args.source)
-    text = json.dumps(report_to_dict(report), indent=4, ensure_ascii=False) + "\n"
     if args.output is None:
-        sys.stdout.write(text)
+        print(json.dumps(report_to_dict(report), indent=4, ensure_ascii=False))
     else:
-        temporary = args.output.with_name(f"{args.output.name}.tmp")
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(args.output)
+        _write(args.output, report_to_dict(report))
     print(
         f"{len(report.findings)} findings: {changes.fingerprinted} with a fingerprint, "
         f"{changes.without_fingerprint} without, {changes.categorised} OWASP categories added, "
@@ -130,7 +165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run a command. Exit codes: 0 success, 1 blocked by the gate, 2 unusable input."""
     args = build_parser().parse_args(argv)
     try:
-        commands = {"show": _show, "gate": _gate, "normalize": _normalize}
+        commands = {"show": _show, "gate": _gate, "normalize": _normalize, "scan": _scan}
         return commands[args.command](args)
     except (ValueError, OSError) as error:
         print(f"visu: {error}", file=sys.stderr)

@@ -2,7 +2,7 @@
 
 Set of custom SAST output reports visualisation tools
 
-> ⚠️ These tools are being rewritten as a single `visu` Python package. The sections below still describe the legacy scripts.
+> ⚠️ These tools are being rewritten as a single `visu` Python package. Sections 5 and 6 still describe the legacy scripts.
 
 ## Development
 
@@ -95,47 +95,64 @@ uv run visu normalize audit.json --source path/to/code -o audit.json
 
 It computes fingerprints from the sources, adds missing OWASP 2025 categories and masks secrets. The sources must be in the state that was audited. Without `--source`, no fingerprint is computed.
 
-## 4. semgrep-custom
+## 4. visu scan
 
-### 4.1. Description
-
-A custom installation of semgrep that includes a set of custom rules as well as the ***visu-semgrep-ci*** tool. It is designed to be used in a CI/CD pipeline.
-
-### 4.2. Usage
+Scans a project with [Opengrep](https://github.com/opengrep/opengrep) (default) or [Semgrep](https://semgrep.dev/docs/getting-started/) and writes the report. It replaces the former `semgrep-custom` script. The engine must be installed and on `PATH`; `visu` does not install it and does not fall back to the other one.
 
 ```bash
-# With the Python script
-python3 semgrep-custom.py <path_to_semgrep_report.json> <output_file>
-# With the Bash script
-./semgrep-custom.sh <path_to_semgrep_report.json> <output_file>
+uv run visu scan                                             # Current directory, Opengrep, p/default
+uv run visu scan path/to/project -e semgrep
+uv run visu scan -r default -r patched-codes -r gitlab
+uv run visu scan -F sarif -o results.sarif -q
 ```
 
-### 4.3. Example
+| Option | Effect |
+|---|---|
+| `target` | Directory or file to scan, the current directory by default |
+| `-e`, `--engine` | `opengrep` (default) or `semgrep` |
+| `-r`, `--rules` | Rule set, repeatable. `default` is used when none is given, and is not added once one is |
+| `-F`, `--format` | `json` (default, the [native format](docs/datamodel.md)) or `sarif` |
+| `-o`, `--output` | Report file, `visu-report.json` or `visu-report.sarif` by default |
+| `-q`, `--quiet` | Print nothing on success |
 
-```yaml
-# Example with a GitHub Actions workflow file
-name: Semgrep OSS scan
-on:
-    push:
-        branches: ["master", "main"]
-jobs:
-    semgrep:
-        name: semgrep-oss-custom/scan
-        runs-on: ubuntu-latest
-        container:
-            image: ahddry/semgrep-custom:latest
-        steps:
-            - uses: actions/checkout@v4
-            - name: Run Semgrep custom scan
-              run: semgrep-custom . .
-            - name: Upload semgrep artifact
-              uses: actions/upload-artifact@v4
-              with:
-                  name: semgrep-results
-                  path: semgrep-report.json
-```
+The command exits with 0 when the scan ran, whatever it found, and 2 when it failed, in which case no report is written. Use `visu gate` to block a pipeline. Scan errors (a rule or a file that cannot be parsed, a timeout) are kept in the report.
 
-![Example](./images/semgrep-custom_example.png)
+Fingerprints depend on file paths relative to the target: always scan from the same project root.
+
+SARIF output is meant for other tools and does not carry everything: rule sets, source version, scanned paths and recommendations are only in the JSON report.
+
+### 4.1. Rule sets
+
+| Name | Content | Licence |
+|---|---|---|
+| `default` | The `p/default` pack of the Semgrep Registry, fetched by the engine, not versioned | [Semgrep Rules License](https://semgrep.dev/legal/rules-license) |
+| `patched-codes` | [patched-codes/semgrep-rules](https://github.com/patched-codes/semgrep-rules), not maintained since July 2024 | MIT |
+| `gitlab` | [GitLab sast-rules](https://gitlab.com/gitlab-org/security-products/sast-rules) v2.10.3, without `rules/gitlab` (Enterprise licence) | Depends on the rule: MIT, LGPL, Commons Clause |
+
+Third-party rules are not part of this repository. They are downloaded on first use from a pinned commit, checked against a pinned SHA-256 digest and cached in `$XDG_CACHE_HOME/visu-rules` (`~/.cache/visu-rules` by default). Their identifiers start with the name of the set, for instance `gitlab.<id>`.
+
+A broken rule makes Opengrep fail the whole scan, so it is removed by name (`removed` in the pins). Today: `csharp_crypto_rule-CertificateValidationDisabled` of `patched-codes`.
+
+Semgrep is run with its metrics and version check turned off.
+
+### 4.2. Updating the rule sets
+
+The pins are in [src/visu/rulesets.py](src/visu/rulesets.py). `default` needs no update.
+
+1. Find the new commit:
+
+   ```bash
+   git ls-remote https://github.com/patched-codes/semgrep-rules.git HEAD
+   git ls-remote --tags https://gitlab.com/gitlab-org/security-products/sast-rules.git
+   ```
+
+   For an annotated GitLab tag, take the line ending in `^{}`.
+2. Review the changes between the two commits (`/compare/OLD...NEW` on GitHub, `/-/compare/OLD...NEW` on GitLab), including licences: a new folder with restrictive terms must be added to `excluded`.
+3. Replace `_PATCHED_COMMIT` or `_GITLAB_COMMIT`. The download address follows. Empty `removed` if the broken rules were fixed upstream.
+4. Run `uv run visu scan -r <set>`. It stops and prints the digest it got. Put that value in `digest`. The digest only guarantees that later downloads match what you reviewed.
+5. Run the scan again, then `uv run pytest`.
+
+If Opengrep fails on a new invalid rule, its message names it: add it to `removed`. Rule changes can add, remove or rename findings. A renamed rule gives new fingerprints.
 
 ## 5. sast-parser
 
@@ -166,6 +183,8 @@ python3 sast-parser.py <path_to_report.json|sarif>
 ```
 
 ### 5.3. Example
+
+> ⚠️ This workflow is outdated: it relies on the former `semgrep-custom` image. It will be rewritten.
 
 ```yaml
 # Example with a GitHub Actions workflow file

@@ -120,6 +120,15 @@ def _error(value: object) -> ScanError:
     )
 
 
+def _engine(document: dict[str, object]) -> str:
+    """Tell Opengrep from Semgrep, whose reports are otherwise identical.
+
+    Neither names itself. Only Semgrep writes 'engine_requested'.
+    """
+    opengrep = "interfile_languages_used" in document and "engine_requested" not in document
+    return "opengrep" if opengrep else "semgrep"
+
+
 def parse_semgrep(data: object, source_root: Path | None = None) -> Report:
     """Convert a Semgrep report. Give the scanned directory to recover hidden code.
 
@@ -134,7 +143,7 @@ def parse_semgrep(data: object, source_root: Path | None = None) -> Report:
     errors = as_list(document.get("errors", []), "errors")
     scan = Scan(
         started_at=optional_str(document.get("date_time")),
-        tool=Tool("semgrep", optional_str(document.get("version"))),
+        tool=Tool(_engine(document), optional_str(document.get("version"))),
         scanned_paths=str_tuple(paths.get("scanned")),
         errors=tuple(_error(error) for error in errors),
     )
