@@ -1,0 +1,181 @@
+// Exemple de rapport natif visu, le plus complet possible. Voir datamodel.md.
+// Toutes les valeurs sont fictives. Un vrai rapport est en JSON, sans commentaires.
+{
+    "schema_version": "1.0", // version du format, contrôlée à la lecture
+    "report_id": "0191f3a2-7c4e-4b8a-9d2f-3e6a1c5b7d90", // identifiant unique du scan
+
+    // Exécution du scan
+    "scan": {
+        "started_at": "2026-12-28T14:02:11+01:00", // ISO 8601 avec fuseau
+        "duration_seconds": 42.7,
+        "tool": { "name": "opengrep", "version": "2.2.0" },
+        // Jeux de règles utilisés, pour savoir ce qui a été cherché
+        "rule_sets": [
+            {
+                "name": "default",
+                "source": "https://semgrep.dev/c/p/default",
+                "revision": null, // le Registry n'a pas de version
+                "sha256": "3b1f...e9a2" // empreinte du fichier téléchargé
+            },
+            {
+                "name": "patched-codes",
+                "source": "https://github.com/patched-codes/semgrep-rules",
+                "revision": "1118d79823ae756534678378a4aac0cbfa5d3041",
+                "sha256": "a07c...41bd"
+            }
+        ],
+        "scanned_paths": ["app/db.js", "config/keys.js", "go/xss.go"],
+        // Une liste non vide signifie que le rapport est peut-être incomplet
+        "errors": [
+            {
+                "message": "Syntax error at line 12: some code was not analysed.",
+                "level": "warn",
+                "type": "PartialParsing",
+                "path": "app/legacy.js"
+            }
+        ]
+    },
+
+    // Audit manuel ou assisté, null pour un scan automatique
+    "audit": {
+        "title": "Security audit of demo-app",
+        "scope": "app/ and config/, commit 9f2c1e7",
+        "method": ["Automated scan with Opengrep", "Manual code review"],
+        "limitations": ["The deployment configuration was not reviewed."]
+    },
+
+    // Code analysé, ou null. L'URL ne contient aucun identifiant
+    "source": {
+        "repository": "https://git.example.com/team/demo-app",
+        "branch": "main",
+        "commit": "9f2c1e7b4a6d8c0e1f3a5b7d9c2e4f6a8b0d1c3e"
+    },
+
+    "findings": [
+        // 1. Vulnérabilité complète
+        {
+            // Suivi dans le temps : règle, chemin et code. null si le code est inaccessible
+            "fingerprint": "v1:5e0b7a1c9d3f48a2b6c4e8f01234567890abcdef1234567890abcdef12345678:0",
+            "rule": {
+                "id": "javascript.express.security.audit.express-sql-injection",
+                "name": "express-sql-injection",
+                "rule_set": "default", // référence scan.rule_sets[].name
+                "url": "https://semgrep.dev/r/javascript.express.security.audit.express-sql-injection"
+            },
+            "title": "SQL query built from user input",
+            "severity": "critical", // critical | high | medium | low | info
+            "original_severity": "CRITICAL", // valeur brute du scanner
+            "message": "User input is concatenated into a SQL query.",
+            "location": {
+                "path": "app/db.js", // relatif à la racine analysée
+                "start_line": 27, // à partir de 1, 0 si le scanner n'en donne pas
+                "start_column": 14,
+                "end_line": 27,
+                "end_column": 68
+            },
+            "snippet": "  db.query(\"SELECT * FROM users WHERE id = \" + req.params.id);",
+            "cwe": [
+                { "id": "CWE-89", "name": "SQL Injection" }
+            ],
+            "owasp": [
+                // origin : scanner (donné), cwe (calculé depuis la CWE),
+                // category (converti depuis une édition plus ancienne)
+                { "id": "A05:2025", "origin": "scanner" },
+                { "id": "A03:2021", "origin": "scanner" },
+                { "id": "A01:2017", "origin": "scanner" }
+            ],
+            "confidence": "high", // high | medium | low | null, idem ci-dessous
+            "likelihood": "high",
+            "impact": "high",
+            // Statut d'audit : confirmed | confirmed_in_code | unconfirmed, null pour un scanner
+            "verification": "confirmed",
+            "cvss": [
+                {
+                    "version": "4.0",
+                    "score": 9.3,
+                    "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+                    "source": "estimate" // outil d'origine, ou estimate
+                }
+            ],
+            "vulnerability_classes": ["SQL Injection"],
+            "technologies": ["express", "javascript"],
+            "references": ["https://cheatsheetseries.owasp.org/"],
+            // Correctif proposé par un outil ou un auditeur, ou null
+            "recommendation": {
+                "description": "Bind the value as a query parameter.",
+                "replacement": "db.query(\"SELECT * FROM users WHERE id = ?\", [req.params.id]);"
+            },
+            "suppression": null // voir le cas 2
+        },
+
+        // 2. Secret, supprimé dans le code, OWASP calculé
+        {
+            "fingerprint": "v1:77aa1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcd:1",
+            "rule": {
+                "id": "patched-codes.hardcoded-secret",
+                "name": null,
+                "rule_set": "patched-codes",
+                "url": null
+            },
+            "title": "Hard-coded secret",
+            "severity": "medium",
+            "original_severity": "WARNING",
+            "message": "Hard-coded secret.",
+            "location": {
+                "path": "config/keys.js",
+                "start_line": 4,
+                "start_column": 7,
+                "end_line": 4,
+                "end_column": 41
+            },
+            // Le code d'un secret n'est jamais écrit dans le rapport
+            "snippet": "[redacted: possible secret]",
+            "cwe": [{ "id": "CWE-798", "name": "Use of Hard-coded Credentials" }],
+            "owasp": [{ "id": "A07:2025", "origin": "cwe" }],
+            "confidence": "low",
+            "likelihood": null,
+            "impact": null,
+            "verification": null,
+            "cvss": [],
+            "vulnerability_classes": [],
+            "technologies": ["javascript"],
+            "references": [],
+            "recommendation": null,
+            // kind : in_source (nosemgrep...) ou external. Exclue des comptes et du gate
+            "suppression": { "kind": "in_source", "justification": "test fixture" }
+        },
+
+        // 3. Informations minimales
+        {
+            "fingerprint": null,
+            "rule": { "id": "G203", "name": null, "rule_set": null, "url": null },
+            "title": "G203",
+            "severity": "high",
+            "original_severity": "error",
+            "message": "Unescaped data passed to an HTML template.",
+            "location": {
+                "path": "go/xss.go",
+                "start_line": 59,
+                "start_column": null,
+                "end_line": null,
+                "end_column": null
+            },
+            "snippet": null,
+            "cwe": [],
+            "owasp": [
+                { "id": "A05:2025", "origin": "category" },
+                { "id": "A07:2017", "origin": "scanner" }
+            ],
+            "confidence": null,
+            "likelihood": null,
+            "impact": null,
+            "verification": null,
+            "cvss": [],
+            "vulnerability_classes": [],
+            "technologies": [],
+            "references": [],
+            "recommendation": null,
+            "suppression": null
+        }
+    ]
+}

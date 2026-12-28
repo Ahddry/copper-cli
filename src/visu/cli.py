@@ -1,6 +1,7 @@
 """Command line interface."""
 
 import argparse
+import json
 import os
 import sys
 from collections.abc import Sequence
@@ -9,6 +10,8 @@ from pathlib import Path
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
 from visu.loader import load_report
+from visu.model import report_to_dict
+from visu.normalize import normalise_report
 from visu.render import Format, render
 from visu.summary import Detail, notices
 
@@ -49,6 +52,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-high", type=int, help="apply the percentage only from this number of findings"
     )
     gate.add_argument("--enforce", action="store_true", help="exit with 1 when a limit is exceeded")
+
+    normalize = commands.add_parser(
+        "normalize", help="complete a report and write it in the native format"
+    )
+    normalize.add_argument("report", type=Path)
+    normalize.add_argument("--source", type=Path, help="directory of the audited code")
+    normalize.add_argument("-o", "--output", type=Path, help="may be the report itself")
     return parser
 
 
@@ -95,11 +105,33 @@ def _gate(args: argparse.Namespace) -> int:
     return 1 if args.enforce and not result.passed else 0
 
 
+def _normalize(args: argparse.Namespace) -> int:
+    """Write the completed report, replacing the file only once it is fully written."""
+    if args.source is not None and not args.source.is_dir():
+        raise ReportError(f"--source is not a directory: {args.source}")
+    report, changes = normalise_report(load_report(args.report, args.source), args.source)
+    text = json.dumps(report_to_dict(report), indent=4, ensure_ascii=False) + "\n"
+    if args.output is None:
+        sys.stdout.write(text)
+    else:
+        temporary = args.output.with_name(f"{args.output.name}.tmp")
+        temporary.write_text(text, encoding="utf-8")
+        temporary.replace(args.output)
+    print(
+        f"{len(report.findings)} findings: {changes.fingerprinted} with a fingerprint, "
+        f"{changes.without_fingerprint} without, {changes.categorised} OWASP categories added, "
+        f"{changes.masked} secrets masked.",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run a command. Exit codes: 0 success, 1 blocked by the gate, 2 unusable input."""
     args = build_parser().parse_args(argv)
     try:
-        return _gate(args) if args.command == "gate" else _show(args)
+        commands = {"show": _show, "gate": _gate, "normalize": _normalize}
+        return commands[args.command](args)
     except (ValueError, OSError) as error:
         print(f"visu: {error}", file=sys.stderr)
         return 2

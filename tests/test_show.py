@@ -5,29 +5,53 @@ from pathlib import Path
 import pytest
 
 from visu.cli import main
-from visu.model import Finding, Location, Report, Severity, Tool, Weakness
+from visu.model import (
+    Finding,
+    Location,
+    OwaspCategory,
+    Report,
+    Rule,
+    Scan,
+    Severity,
+    Suppression,
+    SuppressionKind,
+    Tool,
+    Weakness,
+)
 from visu.render import Format, render
 from visu.summary import Detail, detail_section, severity_section
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def finding(path: str = "a.py", suppressed: bool = False) -> Finding:
+def finding(
+    path: str = "a.py",
+    suppressed: bool = False,
+    severity: Severity = Severity.HIGH,
+    cwe: str = "CWE-79",
+    owasp: tuple[str, ...] = ("A05:2025", "A10:2021"),
+) -> Finding:
     """Make a finding with every counted attribute."""
     return Finding(
-        rule_id="r",
-        severity=Severity.HIGH,
+        rule=Rule("r"),
+        title="t",
+        severity=severity,
         message="m",
         location=Location(path, 1),
-        cwe=(Weakness("CWE-79", "XSS"),),
-        owasp=("A05:2025", "A10:2021"),
-        suppressed=suppressed,
+        cwe=(Weakness(cwe, "XSS" if cwe == "CWE-79" else None),),
+        owasp=tuple(OwaspCategory(entry) for entry in owasp),
+        suppression=Suppression(SuppressionKind.IN_SOURCE) if suppressed else None,
     )
+
+
+def report_of(*findings: Finding) -> Report:
+    """Wrap findings in a report."""
+    return Report(scan=Scan(tool=Tool("t")), findings=findings)
 
 
 def test_counts_ignore_suppressed_findings() -> None:
     """Suppressed findings appear in no count."""
-    report = Report(Tool("t"), (finding(), finding(suppressed=True)))
+    report = report_of(finding(), finding(suppressed=True))
     assert severity_section(report).total == 1
     assert (detail_section(report, Detail.CWE).note or "").endswith(": 1")
     rows = dict(detail_section(report, Detail.OWASP_ALL).rows)
@@ -39,7 +63,7 @@ def test_counts_ignore_suppressed_findings() -> None:
 @pytest.mark.parametrize("fmt", list(Format))
 def test_neutralises_report_content(fmt: Format) -> None:
     """A hostile file name can neither drive the terminal nor inject Markdown."""
-    report = Report(Tool("t"), (finding("\x1b[2J<img src=x>|a.py"),))
+    report = report_of(finding("\x1b[2J<img src=x>|a.py"))
     output = render(report, list(Detail), fmt)
     assert "\x1b" not in output
     assert ("<img" in output) is (fmt is not Format.MARKDOWN)
@@ -67,7 +91,7 @@ def test_command_reports_unusable_input(tmp_path: Path, capsys: pytest.CaptureFi
 )
 def test_owasp_sections_show_a_single_edition(detail: Detail, edition: str, size: int) -> None:
     """Each option lists one edition only, or nothing when no finding has it."""
-    rows = detail_section(Report(Tool("t"), (finding(),)), detail).rows
+    rows = detail_section(report_of(finding()), detail).rows
     assert len(rows) == size
     assert all(f":{edition} - " in label for label, _ in rows)
 
@@ -92,8 +116,7 @@ def test_never_overwrites_the_report(tmp_path: Path) -> None:
 
 def test_empty_sections_need_verbose() -> None:
     """Sections and notes without information are hidden unless asked for."""
-    bare = Finding("r", Severity.LOW, "m", Location("a.py", 1), cwe=(Weakness("CWE-400"),))
-    report = Report(Tool("t"), (bare,))
+    report = report_of(finding(severity=Severity.LOW, cwe="CWE-400", owasp=()))
     quiet = render(report, list(Detail), Format.TEXT)
     verbose = render(report, list(Detail), Format.TEXT, verbose=True)
     for hidden in ("OWASP", "Vulnerability classes", "Languages", "Top 25"):
@@ -103,8 +126,7 @@ def test_empty_sections_need_verbose() -> None:
 
 def test_latest_owasp_table_points_at_other_editions() -> None:
     """Older categories are announced, even when no latest one exists."""
-    old = Finding("r", Severity.LOW, "m", Location("a.py", 1), owasp=("A10:2021",))
-    output = render(Report(Tool("t"), (old,)), [Detail.OWASP], Format.TEXT)
+    output = render(report_of(finding(owasp=("A10:2021",))), [Detail.OWASP], Format.TEXT)
     assert "2021 (--owasp-2021)" in output
     assert "without a 2025 category: 1" in output
     assert "2017" not in output
@@ -112,5 +134,5 @@ def test_latest_owasp_table_points_at_other_editions() -> None:
 
 def test_ranked_totals_give_the_number_of_rows() -> None:
     """The total reads 'findings in entries'."""
-    report = Report(Tool("t"), (finding("a.py"), finding("b.py"), finding("b.py")))
+    report = report_of(finding("a.py"), finding("b.py"), finding("b.py"))
     assert "3 in 2" in render(report, [Detail.FILES], Format.TEXT)
