@@ -46,6 +46,14 @@ class Location:
 
 
 @dataclass(frozen=True, slots=True)
+class Weakness:
+    """CWE entry attached to a finding."""
+
+    id: str
+    name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Finding:
     """One vulnerability reported by a scanner."""
 
@@ -56,14 +64,18 @@ class Finding:
     snippet: str | None = None
     # None when the matched code is unavailable: the finding cannot be tracked.
     fingerprint: str | None = None
-    cwe: tuple[str, ...] = ()
+    cwe: tuple[Weakness, ...] = ()
     owasp: tuple[str, ...] = ()
+    # Entries of 'owasp' computed here rather than reported by the scanner.
+    owasp_derived: tuple[str, ...] = ()
     confidence: Level | None = None
     likelihood: Level | None = None
     impact: Level | None = None
     references: tuple[str, ...] = ()
     vulnerability_classes: tuple[str, ...] = ()
     technologies: tuple[str, ...] = ()
+    # Silenced in the source code or by the scanner configuration.
+    suppressed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +112,12 @@ def _optional_int(value: object, where: str) -> int | None:
     return None if value is None else as_int(value, where)
 
 
+def _weakness_from_dict(value: object, where: str) -> Weakness:
+    """Rebuild one CWE entry."""
+    data = as_object(value, where)
+    return Weakness(as_str(data.get("id"), f"{where}.id"), optional_str(data.get("name")))
+
+
 def _finding_from_dict(value: object, where: str) -> Finding:
     """Rebuild one finding from the native format."""
     data = as_object(value, where)
@@ -120,14 +138,19 @@ def _finding_from_dict(value: object, where: str) -> Finding:
         ),
         snippet=optional_str(data.get("snippet")),
         fingerprint=optional_str(data.get("fingerprint")),
-        cwe=str_tuple(data.get("cwe")),
+        cwe=tuple(
+            _weakness_from_dict(item, f"{where}.cwe[]")
+            for item in as_list(data.get("cwe", []), f"{where}.cwe")
+        ),
         owasp=str_tuple(data.get("owasp")),
+        owasp_derived=str_tuple(data.get("owasp_derived")),
         confidence=_level(data.get("confidence")),
         likelihood=_level(data.get("likelihood")),
         impact=_level(data.get("impact")),
         references=str_tuple(data.get("references")),
         vulnerability_classes=str_tuple(data.get("vulnerability_classes")),
         technologies=str_tuple(data.get("technologies")),
+        suppressed=data.get("suppressed") is True,
     )
 
 

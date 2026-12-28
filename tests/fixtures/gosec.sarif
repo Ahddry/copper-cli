@@ -1,0 +1,29 @@
+{
+    "version": "2.1.0",
+    "runs": [
+        {
+            "tool": {"driver": {"name": "gosec", "semanticVersion": "2.31.0", "rules": [
+                {
+                    "id": "G203",
+                    "defaultConfiguration": {"level": "error"},
+                    "properties": {"tags": ["security", "MEDIUM"], "precision": "low"},
+                    "relationships": [{"target": {"id": "79", "toolComponent": {"name": "CWE"}}}]
+                }
+            ]}},
+            "taxonomies": [
+                {"name": "CWE", "taxa": [{"id": "79", "shortDescription": {"text": "XSS"}}]}
+            ],
+            "results": [
+                {
+                    "ruleId": "G203",
+                    "level": "error",
+                    "message": {"text": "Unescaped data in HTML template."},
+                    "locations": [{"physicalLocation": {
+                        "artifactLocation": {"uri": "main.go"},
+                        "region": {"startLine": 6, "snippet": {"text": "template.HTML(value)"}}
+                    }}]
+                }
+            ]
+        }
+    ]
+}

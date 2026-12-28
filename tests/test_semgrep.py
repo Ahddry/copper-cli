@@ -8,7 +8,7 @@ import pytest
 
 from visu.adapters.semgrep import parse_semgrep
 from visu.jsontools import ReportError, load_json
-from visu.model import Report, Severity, report_from_dict, report_to_dict
+from visu.model import Report, Severity, Weakness, report_from_dict, report_to_dict
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -27,8 +27,9 @@ def test_converts_metadata() -> None:
     """Severities and taxonomy identifiers are normalised, A10 included."""
     first, second = parse_fixture().findings
     assert (first.severity, second.severity) == (Severity.HIGH, Severity.MEDIUM)
-    assert first.cwe == ("CWE-94",)
-    assert first.owasp == ("A03:2021", "A01:2017", "A10:2021")
+    assert first.cwe == (Weakness("CWE-94", "Improper Control of Generation of Code"),)
+    assert first.owasp == ("A05:2025", "A03:2021", "A01:2017", "A10:2021")
+    assert first.owasp_derived == ("A05:2025",)
     assert first.snippet == "    return render(template % request.name)"
 
 
