@@ -1,0 +1,48 @@
+[project]
+name = "visu"
+version = "1.0.0.dev0"
+description = "Tools to run, read, track and upload SAST and SCA reports"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Legacy scripts, removed as each one is replaced.
+extend-exclude = [
+    "sast-parser.py",
+    "sbom-parser.py",
+    "semgrep-custom.py",
+    "visu-semgrep-ci.py",
+    "visu-semgrep.py",
+    # Sample code analysed by the tests.
+    "tests/fixtures/project",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "ANN", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+disallow_any_explicit = true
+files = ["src", "tests"]
+exclude = ["^tests/fixtures/"]

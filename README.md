@@ -2,6 +2,26 @@
 
 Set of custom SAST output reports visualisation tools
 
+> ⚠️ These tools are being rewritten as a single `visu` Python package. The sections below still describe the legacy scripts.
+
+## Development
+
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check src tests
+```
+
+### Finding fingerprints
+
+A fingerprint identifies a finding from one scan to the next. It is built from the rule identifier, the file path and the matched lines, ignoring indentation, repeated spaces and blank lines. Line numbers are not used. Identical matches in one file are numbered from top to bottom.
+
+A finding is considered new when the matched lines are edited, or when the file is renamed or moved. Removing one of several identical matches shifts the numbering of those below it.
+
+Semgrep OSS does not include the matched code in its reports, so it has to be read from the scanned sources. Without them, findings get no fingerprint.
+
 ## 1. visu-semgrep
 
 ### 1.1. Description
