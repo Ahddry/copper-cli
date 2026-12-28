@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 
 from visu.model import Weakness
-from visu.referential import OWASP_2025_BY_CWE, OWASP_LATEST_EDITION
+from visu.referential import OWASP_2025_BY_CWE, OWASP_2025_BY_OLDER, OWASP_LATEST_EDITION
 
 # "CWE-79: description", "CWE-79" or "external/cwe/cwe-079".
 _CWE = re.compile(r"CWE[-/](\d+)(?:\s*:\s*(.+))?", re.IGNORECASE)
@@ -32,9 +32,10 @@ def owasp_ids(values: Iterable[str]) -> tuple[str, ...]:
 def derive_latest_owasp(reported: tuple[str, ...], cwe: tuple[Weakness, ...]) -> tuple[str, ...]:
     """Compute the latest-edition categories of a finding whose scanner did not give any.
 
-    Only the official OWASP mapping of CWEs is used. Older categories are never translated.
+    CWEs are preferred, as OWASP maps them officially. Older categories are the fallback.
     """
     if any(entry.endswith(OWASP_LATEST_EDITION) for entry in reported):
         return ()
-    found = (OWASP_2025_BY_CWE[w.id] for w in cwe if w.id in OWASP_2025_BY_CWE)
+    from_cwe = [OWASP_2025_BY_CWE[w.id] for w in cwe if w.id in OWASP_2025_BY_CWE]
+    found = from_cwe or [OWASP_2025_BY_OLDER[o] for o in reported if o in OWASP_2025_BY_OLDER]
     return tuple(dict.fromkeys(found))

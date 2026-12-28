@@ -20,7 +20,7 @@ def test_mapping_matches_the_counts_published_by_owasp() -> None:
     [
         ((), "CWE-79", ("A05:2025",)),
         (("A01:2017",), "CWE-327", ("A04:2025",)),
-        (("A10:2021",), None, ()),
+        (("A10:2021",), None, ("A01:2025",)),
         (("A02:2025",), "CWE-79", ()),
         ((), "CWE-400", ()),
     ],
@@ -28,6 +28,6 @@ def test_mapping_matches_the_counts_published_by_owasp() -> None:
 def test_derives_the_latest_category(
     reported: tuple[str, ...], cwe: str | None, expected: tuple[str, ...]
 ) -> None:
-    """The scanner's own latest category wins over the CWE; older ones are not translated."""
+    """The scanner's own latest category wins over the CWE; an older category is last."""
     weaknesses = (Weakness(cwe),) if cwe else ()
     assert derive_latest_owasp(reported, weaknesses) == expected

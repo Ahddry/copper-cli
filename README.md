@@ -48,7 +48,7 @@ uv run visu show report.json -a -F text -o summary.txt
 | `-F`, `--format` | `console` (default), `text` or `markdown` |
 | `-o`, `--output` | Write to a file instead of the console |
 
-When a scanner gives no 2025 category, it is computed from the CWE, using the [OWASP mapping](https://top10.owasp.org/2025). Older categories are kept, and are never translated or computed. A note under the 2025 table tells when other editions are reported.
+When a scanner gives no 2025 category, it is computed from the CWE, using the [OWASP mapping](https://top10.owasp.org/2025). Without a usable CWE, the closest 2025 category of an older one is used. Older categories are kept. A note under the 2025 table tells when other editions are reported.
 
 Suppressed findings (`nosemgrep`, SARIF suppressions) are not counted; their number is shown apart. The command exits with 0 on success and 2 when the report cannot be read.
 
