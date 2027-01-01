@@ -41,7 +41,7 @@ Un fichier supprimé n'est plus analysé : avec `--source`, la commande constate
 ### Limites
 
 - Un rapport **SARIF** ne liste pas les fichiers analysés. La condition 3 se réduit à l'absence d'erreur : le scan est supposé couvrir tout le projet. Un scan partiel envoyé en SARIF ferme à tort des vulnérabilités.
-- Un SARIF ne dit pas non plus quels jeux de règles ont été utilisés : il ne ferme pas les vulnérabilités venant d'un jeu nommé. Pour le résultat de `visu scan`, envoyer le JSON.
+- Un SARIF ne dit pas non plus quels jeux de règles ont été utilisés : il ne ferme pas les vulnérabilités venant d'un jeu nommé. Pour le résultat de `visu sast`, envoyer le JSON.
 - Un fichier renommé donne une vulnérabilité corrigée et une nouvelle.
 - Une vulnérabilité sans fingerprint reste dans le scan mais n'est pas suivie.
 

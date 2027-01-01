@@ -16,8 +16,8 @@ from visu.adapters.grype import parse_grype
 from visu.jsontools import ReportError, as_object, load_json, optional_str
 from visu.manifests import mark_direct
 from visu.model import ScanError, Tool
+from visu.sast_scan import read_source
 from visu.sca import ScaReport
-from visu.scanner import read_source
 
 
 class SbomTool(StrEnum):
