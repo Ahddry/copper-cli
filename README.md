@@ -104,15 +104,15 @@ uv run visu normalize audit.json --source path/to/code -o audit.json
 
 It computes fingerprints from the sources, adds missing OWASP 2025 categories and masks secrets. The sources must be in the state that was audited. Without `--source`, no fingerprint is computed.
 
-## 4. visu scan
+## 4. visu sast
 
 Scans a project with [Opengrep](https://github.com/opengrep/opengrep) (default) or [Semgrep](https://semgrep.dev/docs/getting-started/) and writes the report. It replaces the former `semgrep-custom` script. The engine must be installed and on `PATH`; `visu` does not install it and does not fall back to the other one.
 
 ```bash
-uv run visu scan                                             # Current directory, Opengrep, p/default
-uv run visu scan path/to/project -e semgrep
-uv run visu scan -r default -r patched-codes -r gitlab
-uv run visu scan -F sarif -o results.sarif -q
+uv run visu sast                                             # Current directory, Opengrep, p/default
+uv run visu sast path/to/project -e semgrep
+uv run visu sast -r default -r patched-codes -r gitlab
+uv run visu sast -F sarif -o results.sarif -q
 ```
 
 | Option | Effect |
@@ -121,7 +121,7 @@ uv run visu scan -F sarif -o results.sarif -q
 | `-e`, `--engine` | `opengrep` (default) or `semgrep` |
 | `-r`, `--rules` | Rule set, repeatable. `default` is used when none is given, and is not added once one is |
 | `-F`, `--format` | `json` (default, the [native format](docs/datamodel.md)) or `sarif` |
-| `-o`, `--output` | Report file, `visu-report.json` or `visu-report.sarif` by default |
+| `-o`, `--output` | Report file, `visu-sast-report.json` or `visu-sast-report.sarif` by default |
 | `-q`, `--quiet` | Print nothing on success |
 
 The command exits with 0 when the scan ran, whatever it found, and 2 when it failed, in which case no report is written. Use `visu gate` to block a pipeline. Scan errors (a rule or a file that cannot be parsed, a timeout) are kept in the report.
@@ -158,7 +158,7 @@ The pins are in [src/visu/rulesets.py](src/visu/rulesets.py). `default` needs no
    For an annotated GitLab tag, take the line ending in `^{}`.
 2. Review the changes between the two commits (`/compare/OLD...NEW` on GitHub, `/-/compare/OLD...NEW` on GitLab), including licences: a new folder with restrictive terms must be added to `excluded`.
 3. Replace `_PATCHED_COMMIT` or `_GITLAB_COMMIT`. The download address follows. Empty `removed` if the broken rules were fixed upstream.
-4. Run `uv run visu scan -r <set>`. It stops and prints the digest it got. Put that value in `digest`. The digest only guarantees that later downloads match what you reviewed.
+4. Run `uv run visu sast -r <set>`. It stops and prints the digest it got. Put that value in `digest`. The digest only guarantees that later downloads match what you reviewed.
 5. Run the scan again, then `uv run pytest`.
 
 If Opengrep fails on a new invalid rule, its message names it: add it to `removed`. Rule changes can add, remove or rename findings. A renamed rule gives new fingerprints.
@@ -185,7 +185,7 @@ uv run visu show -a visu-sca-report.json
 | `--install-deps` | Lets cdxgen run the package managers and build tools of the project |
 | `-q`, `--quiet` | Print nothing on success |
 
-Exit codes are those of `visu scan`. Use `visu gate` to block a pipeline.
+Exit codes are those of `visu sast`. Use `visu gate` to block a pipeline.
 
 - **Nothing of the project is executed** unless `--install-deps` is given. Only use it on code you trust.
 - Syft is asked for npm development dependencies too (`SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES` to change it).
@@ -205,7 +205,7 @@ Direct MongoDB access is an optional extra: `uv sync --extra mongodb` in this re
 
 ```bash
 export VISU_MONGODB_URI="mongodb://localhost:27017"
-uv run visu scan path/to/project -o report.json
+uv run visu sast path/to/project -o report.json
 uv run visu upload report.json --project my-app --source path/to/project
 ```
 

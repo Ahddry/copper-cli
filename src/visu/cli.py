@@ -19,10 +19,10 @@ from visu.normalize import normalise_report
 from visu.render import Format, render
 from visu.rulesets import CHOICES, DEFAULT
 from visu.sarif_export import report_to_sarif, sca_to_sarif
+from visu.sast_scan import Engine, scan
 from visu.sbom import read_components
 from visu.sca import ScaReport, sca_to_dict
 from visu.sca_scan import SbomTool, ScaEngine, scan_dependencies
-from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
 from visu.upload import Options, Store, Summary, project_name, upload, upload_dependencies
 
@@ -84,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     normalize.add_argument("--source", type=Path, help="directory of the audited code")
     normalize.add_argument("-o", "--output", type=Path, help="may be the report itself")
 
-    scanning = commands.add_parser("scan", help="scan code with Opengrep or Semgrep")
+    scanning = commands.add_parser("sast", help="scan code with Opengrep or Semgrep")
     scanning.add_argument("target", nargs="?", type=Path, default=Path("."))
     scanning.add_argument(
         "-e", "--engine", type=Engine, choices=list(Engine), default=Engine.OPENGREP
@@ -97,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"rule set, repeatable; '{DEFAULT}' alone when not given",
     )
     scanning.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
-    scanning.add_argument("-o", "--output", type=Path, help="default: visu-report.<format>")
+    scanning.add_argument("-o", "--output", type=Path, help="default: visu-sast-report.<format>")
     scanning.add_argument("-q", "--quiet", action="store_true", help="print nothing on success")
 
     uploading = commands.add_parser(
@@ -197,10 +197,10 @@ def _write(path: Path, document: dict[str, object]) -> None:
     temporary.replace(path)
 
 
-def _scan(args: argparse.Namespace) -> int:
+def _sast(args: argparse.Namespace) -> int:
     """Scan, save the report and summarise it. Findings do not change the exit code."""
     report = scan(args.target, args.engine, args.rules or [DEFAULT])
-    output = args.output or Path(f"visu-report.{args.format}")
+    output = args.output or Path(f"visu-sast-report.{args.format}")
     _write(output, report_to_sarif(report) if args.format == "sarif" else report_to_dict(report))
     if not args.quiet:
         colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -336,7 +336,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run a command. Exit codes: 0 success, 1 blocked by the gate, 2 unusable input."""
     args = build_parser().parse_args(argv)
     try:
-        commands = {"show": _show, "gate": _gate, "normalize": _normalize, "scan": _scan}
+        commands = {"show": _show, "gate": _gate, "normalize": _normalize, "sast": _sast}
         commands["upload"] = _upload
         commands["sca"] = _sca
         return commands[args.command](args)

@@ -1,4 +1,4 @@
-"""Tests of the scan command, with a fake engine and without network."""
+"""Tests of the sast command, with a fake engine and without network."""
 
 import hashlib
 import io
@@ -16,7 +16,7 @@ from visu.cli import main
 from visu.jsontools import ReportError
 from visu.loader import load_report
 from visu.rulesets import PinnedRules, fetch_rules
-from visu.scanner import Engine, build_command, clean_url
+from visu.sast_scan import Engine, build_command, clean_url
 
 RULE = b"rules:\n  - id: demo\n"
 
@@ -72,7 +72,7 @@ def test_scans_with_local_and_registry_rules(
     pinned(monkeypatch)
     fetch_rules(rulesets.PINNED["patched-codes"], lambda url: RULE)
     output = tmp_path / "report.json"
-    command = ["scan", str(project), "-r", "default", "-r", "patched-codes", "-o", str(output)]
+    command = ["sast", str(project), "-r", "default", "-r", "patched-codes", "-o", str(output)]
     assert main(command) == 0
     report = load_report(output)
     assert [(f.rule.id, f.rule.rule_set) for f in report.findings] == [
@@ -93,8 +93,8 @@ def test_sarif_output_keeps_fingerprints(
     """A SARIF report read back has the fingerprints of the scan, and -q prints nothing."""
     project = fake_engine(tmp_path, monkeypatch)
     native, sarif = tmp_path / "report.json", tmp_path / "report.sarif"
-    assert main(["scan", str(project), "-q", "-o", str(native)]) == 0
-    assert main(["scan", str(project), "-q", "-F", "sarif", "-o", str(sarif)]) == 0
+    assert main(["sast", str(project), "-q", "-o", str(native)]) == 0
+    assert main(["sast", str(project), "-q", "-F", "sarif", "-o", str(sarif)]) == 0
     assert capsys.readouterr().out == ""
     (expected,), (read,) = load_report(native).findings, load_report(sarif).findings
     assert read.fingerprint == expected.fingerprint
@@ -109,11 +109,11 @@ def test_failed_engine_writes_no_report(
     """An engine failure exits with 2, and so does a missing engine."""
     project = fake_engine(tmp_path, monkeypatch, code=7)
     output = tmp_path / "report.json"
-    assert main(["scan", str(project), "-o", str(output)]) == 2
+    assert main(["sast", str(project), "-o", str(output)]) == 2
     error = capsys.readouterr().err
     assert "failed with code 7" in error
     assert "Rule parse error" in error
-    assert main(["scan", str(project), "-e", "semgrep", "-o", str(output)]) == 2
+    assert main(["sast", str(project), "-e", "semgrep", "-o", str(output)]) == 2
     assert "semgrep is not installed" in capsys.readouterr().err
     assert not output.exists()
 

@@ -137,10 +137,10 @@ Vérification : `uv run visu show <rapport.json>` refuse un rapport mal formé e
 | SBOM et vulnérabilités de dépendances | Modèle distinct |
 | Compteurs par sévérité, OWASP, etc. | Recalculés à la lecture |
 
-## Champs remplis par `visu scan`
+## Champs remplis par `visu sast`
 
-`scan.duration_seconds`, `scan.rule_sets`, `source` et `rule.rule_set` ne sont remplis que par `visu scan`. `scan.started_at` l'est aussi quand le rapport d'origine porte une date. `source` reste vide hors d'un dépôt Git, et l'URL du dépôt est enregistrée sans identifiants.
+`scan.duration_seconds`, `scan.rule_sets`, `source` et `rule.rule_set` ne sont remplis que par `visu sast`. `scan.started_at` l'est aussi quand le rapport d'origine porte une date. `source` reste vide hors d'un dépôt Git, et l'URL du dépôt est enregistrée sans identifiants.
 
 ## Export SARIF
 
-`visu scan -F sarif` produit du SARIF 2.1.0 destiné à d'autres outils. Le JSON natif reste le format complet : les jeux de règles, la version du code, les chemins analysés et les recommandations ne sont pas exportés. Le fingerprint est conservé dans `partialFingerprints["visu/v1"]` et repris à la relecture quand les sources ne sont pas fournies.
+`visu sast -F sarif` produit du SARIF 2.1.0 destiné à d'autres outils. Le JSON natif reste le format complet : les jeux de règles, la version du code, les chemins analysés et les recommandations ne sont pas exportés. Le fingerprint est conservé dans `partialFingerprints["visu/v1"]` et repris à la relecture quand les sources ne sont pas fournies.
