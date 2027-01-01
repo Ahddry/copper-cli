@@ -1,0 +1,1393 @@
+{
+  "description": "Steps of one project, in order. 'request' is the body of uploadScan; 'statuses' lists every followed finding after the step.",
+  "cases": [
+    {
+      "name": "detected, fixed, reopened",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                },
+                {
+                  "fingerprint": "y",
+                  "rule": {
+                    "id": "rule-y",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                },
+                {
+                  "fingerprint": null,
+                  "rule": {
+                    "id": "rule-None",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 2,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 1,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open",
+              "y": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 1,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open",
+              "y": "fixed"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r3",
+              "scan": {
+                "started_at": "2027-01-03T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                },
+                {
+                  "fingerprint": "y",
+                  "rule": {
+                    "id": "rule-y",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 1,
+              "still_open": 1,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open",
+              "y": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "same report twice",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": false,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "another tool closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "gosec"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semgrep and Opengrep are one tool",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "semgrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "fixed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "unused rule set closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "gitlab"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "file not analysed closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "file in error closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": [
+                  {
+                    "message": "boom",
+                    "path": "a.py"
+                  }
+                ]
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "deleted file",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": [
+              "a.py"
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "fixed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "no file list: the scan covers the project",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": false,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "fixed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "other branch and older scan change nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-05T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-06T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "feature"
+              },
+              "findings": [
+                {
+                  "fingerprint": "z",
+                  "rule": {
+                    "id": "rule-z",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": false,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": "branch"
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r3",
+              "scan": {
+                "started_at": "2027-01-04T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": false,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": "older"
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r4",
+              "scan": {
+                "started_at": "2027-01-07T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": null
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": false,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": "branch"
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r5",
+              "scan": {
+                "started_at": "2027-01-08T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": null
+              },
+              "findings": []
+            },
+            "files_listed": true,
+            "missing_paths": [],
+            "branch": "main"
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "fixed"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

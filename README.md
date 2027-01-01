@@ -2,7 +2,7 @@
 
 Set of custom SAST output reports visualisation tools
 
-> ⚠️ These tools are being rewritten as a single `visu` Python package. Sections 5 and 6 still describe the legacy scripts.
+> ⚠️ These tools are being rewritten as a single `visu` Python package. Section 6 still describes a legacy script.
 
 ## Development
 
@@ -154,130 +154,53 @@ The pins are in [src/visu/rulesets.py](src/visu/rulesets.py). `default` needs no
 
 If Opengrep fails on a new invalid rule, its message names it: add it to `removed`. Rule changes can add, remove or rename findings. A renamed rule gives new fingerprints.
 
-## 5. sast-parser
+## 5. visu upload
 
-### 5.1. Description
+Records a report through a tracking API or directly in MongoDB, and follows each finding of a project from one scan to the next: new, still open, fixed, reopened. It accepts the same formats as `visu show` and replaces the former `sast-parser` script. The rules are described in [docs/suivi.md](docs/suivi.md) (in French).
 
-A script that reads a semgrep-report json file or a sarif report file from a SAST tool, parse it as a normalised json file and sends if possible the report to a NoSQL MongoDB database. It is designed to be used in a CI/CD pipeline.
-
-### 5.2. Usage
-
-To use the tool, you need to have a MongoDB database running with a collection named `reports` and another named `projects`.
-
-In your CI/CD environment, you need to set the following environment variables:
-
-- `PROJECT_ID`: The ID of the current project (numeric value)
-- `MONGODB_URL`: The URL of the MongoDB database (e.g. `url.example.com:27017`)
-- `MONGODB_USERNAME`: The username of the MongoDB database (e.g. `admin`)
-- `MONGODB_PASSWORD`: The password of the MongoDB database (e.g. `password`)
-
-**Optional**: Depending on your CI/CD environment, you may need the following environment variables to download the latest version of the script:
-
-- `PARSER_GITHUB_OWNER`: The owner of the repository (e.g. `username`)
-- `PARSER_GITHUB_REPO`: The name of the repository (e.g. `repository`)
-- `PARSER_GITHUB_TOKEN`: If the repository is private, you need to provide a GitHub token with the `repo` scope
+Direct MongoDB access is an optional extra: `uv sync --extra mongodb` in this repository, or `visu[mongodb]` when installing the package.
 
 ```bash
-# With the Python script
-python3 sast-parser.py <path_to_report.json|sarif>
+export VISU_MONGODB_URI="mongodb://localhost:27017"
+uv run visu scan path/to/project -o report.json
+uv run visu upload report.json --project my-app --source path/to/project
 ```
 
-### 5.3. Example
+| Option | Effect |
+|---|---|
+| `--project` | Project name, or `VISU_PROJECT`: letters (French accents allowed), digits, `.`, `_`, `-` |
+| `--source` | Root of the scanned code: closes the findings of deleted files |
+| `--branch` | Branch of the scan, when the report does not name it or names it wrongly |
+| `--track-branch` | Makes this branch the tracked one |
+| `--require` | Fails when no destination is configured |
 
-> ⚠️ This workflow is outdated: it relies on the former `semgrep-custom` image. It will be rewritten.
+The destination comes from the environment only, so that credentials never show in process lists or pipeline logs. Set one of the two:
 
-```yaml
-# Example with a GitHub Actions workflow file
-name: Appscan Factory SAST
-on:
-    # Scan changed files in PRs (diff-aware scanning):
-    pull_request: {}
-    # Scan on-demand through GitHub Actions interface:
-    workflow_dispatch: {}
-    # Scan mainline branches and report all findings either on a schedule or on push:
-    push:
-        branches: ["master", "main"]
-    schedule:
-        - cron: "0 0 */5 * *"
-jobs:
-    # Perform SAST with Semgrep-OSS:
-    SAST:
-        name: SAST - Semgrep-OSS
-        # If you are self-hosting, change the following `runs-on` value:
-        runs-on: ubuntu-latest
-        container:
-            # A custom Docker image with Semgrep installed.
-            image: ahddry/semgrep-custom:latest
-        # Skip any PR created by dependabot to avoid permission issues:
-        if: (github.actor != 'dependabot[bot]')
-        steps:
-            # Fetch project source with GitHub Actions Checkout.
-            - name: Checkout code
-              uses: actions/checkout@v4
-            - name: Verify installed tools
-              run: |
-                  semgrep --version
-                  visu-semgrep-ci -t
-            - name: Install parser's dependencies
-              run: |
-                  pip install -r requirements.txt
-            - name: Ignore specific files
-              run: |
-                  echo ".*" > ".semgrepignore"
-                  ls -al
-            - name: Run Semgrep
-              run: semgrep-custom . .
-            - name: Upload semgrep artifact
-              uses: actions/upload-artifact@v4
-              with:
-                  name: semgrep-results
-                  path: semgrep-report.json
-            - name: Upload report summary
-              uses: actions/upload-artifact@v4
-              with:
-                  name: report-summary
-                  path: semgrep-results-summary.txt
-    # Parse and upload SAST results to database:
-    SAST-upload:
-        name: Parse and upload SAST results
-        runs-on: ubuntu-latest
-        needs: SAST
-        if: (github.actor != 'dependabot[bot]')
-        steps:
-            - name: Download semgrep artifact
-              uses: actions/download-artifact@v4.1.8
-              with:
-                  name: semgrep-results
-            - name: Setup Python
-              uses: actions/setup-python@v4
-              with:
-                  python-version: "3.x"
-            # Step to get the latest release version of the parser
-            - name: Get latest release
-              id: get_release
-              uses: pozetroninc/github-action-get-latest-release@master
-              with:
-                  owner: ${{ secrets.PARSER_GITHUB_OWNER }}
-                  repo: ${{ secrets.PARSER_GITHUB_REPO }}
-            - name: Download and install parser
-              run: wget https://github.com/${{secrets.PARSER_GITHUB_OWNER}}/${{ secrets.PARSER_GITHUB_REPO }}/releases/download/${{ steps.get_release.outputs.release }}/parsers.zip -O parsers.zip && unzip parsers.zip
-            - name: Install dependencies
-              run: pip install -r requirements.txt
-            - name: Parse results and upload to database
-              env:
-                  PROJECT_ID: ${{ secrets.PROJECT_ID }}
-                  MONGODB_URL: ${{ secrets.MONGODB_URL }}
-                  MONGODB_USERNAME: ${{ secrets.MONGODB_USERNAME }}
-                  MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
-              run: python sast-parser.py semgrep-report.json
-            - name: Upload parsed report
-              uses: actions/upload-artifact@v4
-              with:
-                  name: parsed-report
-                  path: parsed_file.json
+| Destination | Variables |
+|---|---|
+| Tracking API, preferred | `VISU_API_URL`, `VISU_API_TOKEN` (project API key) |
+| MongoDB, for local or cluster use | `VISU_MONGODB_URI`, optionally `VISU_MONGODB_DATABASE` (`visu` by default) |
+
+Without any, nothing is uploaded and the command exits with 0. It exits with 2 when the upload fails or when both are set. Uploading the same report twice changes nothing.
+
+The API is not written yet: [docs/api/openapi.json](docs/api/openapi.json) is its contract. The client requires HTTPS (HTTP on `localhost` only) and does not follow redirects. With the API, a project must exist before the first upload and `--track-branch` is refused: both are managed in the web application. With MongoDB, the project is created on first upload.
+
+A project follows **one branch**, the first one uploaded. Scans of other branches are stored and compared, without changing the findings. Use a second project to follow a second branch.
+
+The database holds whole reports, including the matched code. Restrict its access accordingly.
+
+### 5.1. Try it locally
+
+```bash
+docker run -d --name visu-mongo -p 127.0.0.1:27017:27017 mongo:8
+VISU_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upload.py
 ```
+
+This test writes in a temporary database and drops it. The container has no authentication: keep it on `127.0.0.1`.
 
 ## 6. sbom-parser
+
+> ⚠️ Do not point this legacy script at the database used by `visu upload`: their `projects` collections are not compatible.
 
 ### 6.1. Description
 
@@ -397,5 +320,3 @@ jobs:
                   MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
               run: python sbom-parser.py cdxgen-sbom.json depscan-bom.json
 ```
-
-ℹ️ Note: Both the `sast-parser` and `sbom-parser` scripts can be used in the same CI/CD pipeline.
