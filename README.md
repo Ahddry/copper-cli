@@ -271,3 +271,33 @@ COPPER_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upl
 ```
 
 This test writes in a temporary database and drops it. The container has no authentication: keep it on `127.0.0.1`.
+
+## 7. Docker images
+
+Two images, built from [dockerfiles/Dockerfile](dockerfiles/Dockerfile):
+
+| Target | Contains | Commands |
+|---|---|---|
+| `sast` | `copper`, Opengrep, Git | `copper sast` and every command reading reports |
+| `sca` | `copper`, Syft, Grype, Git | `copper sca` and every command reading reports |
+
+Semgrep, cdxgen and dep-scan are not included. The signatures of Opengrep, Syft and Grype are verified with cosign during the build, which needs network access. Base images are pinned by digest; the copper images themselves are not signed.
+
+```bash
+docker build -f dockerfiles/Dockerfile --target sast -t copper-sast:dev .
+docker build -f dockerfiles/Dockerfile --target sca -t copper-sca:dev .
+```
+
+Run them on a project mounted on `/src`, as yourself so that the reports can be written there:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" copper-sast:dev copper sast
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -v copper-cache:/var/cache/copper copper-sca:dev copper sca
+```
+
+By default the images run as user 1001. Rules and the Grype vulnerability database are downloaded at run time into `/var/cache/copper`: mount it to keep them between runs. Git only trusts repositories under `/src`, `/__w` (GitHub Actions) and `/builds` (GitLab CI); elsewhere, reports carry no branch nor commit.
+
+### 7.1. Update the pinned versions
+
+Change the versions at the top of the stages of the Dockerfile, then run `dockerfiles/verify-pins.sh`. It needs docker, cosign, curl, openssl and python3; it verifies the signatures and prints the digests and signing identities to copy. Dependabot proposes new digests of the base images.
+
