@@ -1,0 +1,90 @@
+# Tests copper, then publishes the sast and sca images to ghcr.io.
+# Runs on a vX.Y.Z tag matching the version in pyproject.toml, or by hand.
+name: Publish images
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version of pyproject.toml."
+            exit 1
+          fi
+
+      # uv comes from the image the Dockerfile pins by digest.
+      - name: Extract uv
+        run: |
+          docker build -f dockerfiles/Dockerfile --target uv --output "type=local,dest=$RUNNER_TEMP/uv" .
+          echo "$RUNNER_TEMP/uv" >>"$GITHUB_PATH"
+
+      - name: Lint, type check and test
+        env:
+          UV_PYTHON: '3.13'
+        run: |
+          uv sync --locked --extra mongodb
+          uv run --no-sync ruff format --check src tests
+          uv run --no-sync ruff check .
+          uv run --no-sync mypy
+          uv run --no-sync pytest -q
+
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Both images are built before the first push, so that a failed build publishes nothing.
+      - name: Build
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          for target in sast sca; do
+            docker build -f dockerfiles/Dockerfile --target "$target" --platform linux/amd64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$version" \
+              -t "$registry/copper-$target:$version" .
+          done
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+          echo "REGISTRY=$registry" >>"$GITHUB_ENV"
+
+      - name: Push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          echo "### Published images" >>"$GITHUB_STEP_SUMMARY"
+          for target in sast sca; do
+            image="$REGISTRY/copper-$target:$VERSION"
+            docker push "$image"
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            printf -- '- `%s@%s`\n' "$image" "${digest#*@}" >>"$GITHUB_STEP_SUMMARY"
+          done

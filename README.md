@@ -297,7 +297,22 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -v copper
 
 By default the images run as user 1001. Rules and the Grype vulnerability database are downloaded at run time into `/var/cache/copper`: mount it to keep them between runs. Git only trusts repositories under `/src`, `/__w` (GitHub Actions) and `/builds` (GitLab CI); elsewhere, reports carry no branch nor commit.
 
-### 7.1. Update the pinned versions
+### 7.1. Published images
 
-Change the versions at the top of the stages of the Dockerfile, then run `dockerfiles/verify-pins.sh`. It needs docker, cosign, curl, openssl and python3; it verifies the signatures and prints the digests and signing identities to copy. Dependabot proposes new digests of the base images.
+The [Publish images](.github/workflows/publish-images.yml) workflow tests the code, then pushes `ghcr.io/<owner>/copper-sast` and `ghcr.io/<owner>/copper-sca`, for `linux/amd64` only. The tag of an image is the version in `pyproject.toml`; there is no `latest`. The summary of the run gives each image with its digest: pin that digest in pipelines.
+
+It runs when a `vX.Y.Z` tag matching that version is pushed:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+It can also be started by hand (Actions tab, *Run workflow*) once it is on the default branch. A manual run overwrites the tag of the current version if it was already published.
+
+The packages of a private repository are private. To pull them from the pipeline of another repository, add that repository in the settings of each package, under *Manage Actions access*.
+
+### 7.2. Update the pinned versions
+
+Change the versions at the top of the stages of the Dockerfile, then run `dockerfiles/verify-pins.sh`. It needs docker, cosign, curl, openssl and python3; it verifies the signatures and prints the digests and signing identities to copy. Dependabot proposes new digests of the base images and new versions of the actions used by the workflow.
 
