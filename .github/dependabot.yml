@@ -1,0 +1,8 @@
+# Proposes new digests of the base images. Engine versions are updated by hand,
+# with dockerfiles/verify-pins.sh.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /dockerfiles
+    schedule:
+      interval: weekly
