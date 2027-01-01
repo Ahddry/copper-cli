@@ -40,3 +40,11 @@ def load_report(path: Path, source_root: Path | None = None) -> Report:
 def lists_scanned_files(path: Path) -> bool:
     """Tell whether a report lists every analysed file. SARIF only names files with findings."""
     return "runs" not in as_object(load_json(path), str(path))
+
+
+def is_dependency_report(path: Path) -> bool:
+    """Tell from the content whether a report is about dependencies."""
+    data = as_object(load_json(path), str(path))
+    if data.get("kind") == "sca" or ("matches" in data and "descriptor" in data):
+        return True
+    return "findings" in data and "schema_version" not in data

@@ -6,23 +6,25 @@ import os
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from visu.api_client import ApiClient
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
-from visu.loader import lists_scanned_files, load_any, load_report
+from visu.loader import is_dependency_report, lists_scanned_files, load_any, load_report
 from visu.manifests import mark_direct
 from visu.model import report_to_dict
 from visu.normalize import normalise_report
 from visu.render import Format, render
 from visu.rulesets import CHOICES, DEFAULT
 from visu.sarif_export import report_to_sarif, sca_to_sarif
+from visu.sbom import read_components
 from visu.sca import ScaReport, sca_to_dict
 from visu.sca_scan import SbomTool, ScaEngine, scan_dependencies
 from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
-from visu.upload import Options, Store, Summary, project_name, upload
+from visu.upload import Options, Store, Summary, project_name, upload, upload_dependencies
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -105,7 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     uploading.add_argument("report", type=Path)
     uploading.add_argument("--project", help="default: $VISU_PROJECT")
-    uploading.add_argument("--source", type=Path, help="scanned directory, to detect deletions")
+    uploading.add_argument(
+        "--source",
+        type=Path,
+        help="project directory, to detect deleted files or direct dependencies",
+    )
+    uploading.add_argument("--sbom", type=Path, help="CycloneDX SBOM of a dependency report")
     uploading.add_argument("--branch", help="override the branch written in the report")
     uploading.add_argument(
         "--track-branch", action="store_true", help="make this branch the tracked one"
@@ -287,17 +294,40 @@ def _upload(args: argparse.Namespace) -> int:
         branch=args.branch,
         track_branch=args.track_branch,
         source=args.source,
-        files_listed=lists_scanned_files(args.report),
     )
-    report = load_report(args.report, args.source)
-    if url:
-        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
-        summary, added = client.upload(report, options)
+    if is_dependency_report(args.report):
+        if url:
+            raise ReportError("The API client does not send dependency reports yet")
+        summary, added = _upload_dependencies(args, str(uri), options)
     else:
-        with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
-            summary, added = upload(store, report, options)
+        if args.sbom is not None:
+            raise ReportError("--sbom only applies to dependency reports")
+        options = replace(options, files_listed=lists_scanned_files(args.report))
+        report = load_report(args.report, args.source)
+        if url:
+            client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+            summary, added = client.upload(report, options)
+        else:
+            with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+                summary, added = upload(store, report, options)
     _print_upload(summary, project, added)
     return 0
+
+
+def _upload_dependencies(
+    args: argparse.Namespace, uri: str, options: Options
+) -> tuple[Summary, bool]:
+    """Send a dependency report and its SBOM to the database."""
+    report = load_any(args.report)
+    if not isinstance(report, ScaReport):
+        raise ReportError(f"{args.report}: not a dependency report")
+    if args.source is not None:
+        if not args.source.is_dir():
+            raise ReportError(f"--source is not a directory: {args.source}")
+        report = mark_direct(report, args.source)
+    components = None if args.sbom is None else read_components(args.sbom)
+    with open_store(uri, os.environ.get("VISU_MONGODB_DATABASE")) as store:
+        return upload_dependencies(store, report, replace(options, source=None), components)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

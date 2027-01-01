@@ -214,7 +214,8 @@ uv run visu upload report.json --project my-app --source path/to/project
 | Option | Effect |
 |---|---|
 | `--project` | Project name, or `VISU_PROJECT`: letters (French accents allowed), digits, `.`, `_`, `-` |
-| `--source` | Root of the scanned code: closes the findings of deleted files |
+| `--source` | Project root: closes the findings of deleted files (code), or marks direct dependencies (raw SCA report) |
+| `--sbom` | CycloneDX SBOM of a dependency report: records the list of dependencies |
 | `--branch` | Branch of the scan, when the report does not name it or names it wrongly |
 | `--track-branch` | Makes this branch the tracked one |
 | `--require` | Fails when no destination is configured |
@@ -234,11 +235,20 @@ A project follows **one branch**, the first one uploaded. Scans of other branche
 
 The database holds whole reports, including the matched code. Restrict its access accordingly.
 
+Dependency reports (`visu sca`, Grype or dep-scan) go to the same project, with direct MongoDB access only for now:
+
+```bash
+uv run visu sca path/to/project -o sca.json --sbom-output sbom.cdx.json
+uv run visu upload sca.json --project my-app --sbom sbom.cdx.json
+```
+
+Send the JSON reports, not SARIF. Only native `visu` reports are recognised when uploaded twice.
+
 ### 6.1. Try it locally
 
 ```bash
 docker run -d --name visu-mongo -p 127.0.0.1:27017:27017 mongo:8
-VISU_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upload.py
+VISU_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upload.py tests/test_upload_sca.py
 ```
 
 This test writes in a temporary database and drops it. The container has no authentication: keep it on `127.0.0.1`.
