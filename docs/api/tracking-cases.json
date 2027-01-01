@@ -1,5 +1,5 @@
 {
-  "description": "Steps of one project, in order. 'request' is the body of uploadScan; 'statuses' lists every followed finding after the step.",
+  "description": "Steps of one project, in order. 'request' is the body of uploadScan; 'statuses' lists every followed entry of the same kind (findings, or vulnerabilities when report.kind is 'sca') after the step; 'inventory' is the report_id of the stored inventory.",
   "cases": [
     {
       "name": "detected, fixed, reopened",
@@ -1384,6 +1384,1181 @@
             },
             "statuses": {
               "x": "fixed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "dependency detected, fixed, reopened",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                },
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "2.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@2.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                },
+                {
+                  "fingerprint": "b",
+                  "vulnerability_id": "CVE-2027-b",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 2,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open",
+              "b": "open"
+            },
+            "inventory": "d1"
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 1,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open",
+              "b": "fixed"
+            },
+            "inventory": "d2"
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d3",
+              "scan": {
+                "started_at": "2027-01-03T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                },
+                {
+                  "fingerprint": "b",
+                  "vulnerability_id": "CVE-2027-b",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 1,
+              "still_open": 1,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open",
+              "b": "open"
+            },
+            "inventory": "d2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "same dependency report twice",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": false,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "any scanner closes a dependency",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "depscan"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "fixed"
+            },
+            "inventory": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "dependency scan in error closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": [
+                  {
+                    "message": "boom"
+                  }
+                ]
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty SBOM closes nothing and keeps the inventory",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": "d1"
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "components": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "raw empty report without SBOM closes nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": null,
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "raw empty report with its SBOM closes",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-01T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": null,
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "fixed"
+            },
+            "inventory": "d2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "other branch and older dependency scan change nothing",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-05T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d2",
+              "scan": {
+                "started_at": "2027-01-06T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "feature"
+              },
+              "findings": [
+                {
+                  "fingerprint": "b",
+                  "vulnerability_id": "CVE-2027-b",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": false,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": "branch"
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d3",
+              "scan": {
+                "started_at": "2027-01-04T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": []
+            },
+            "components": [
+              {
+                "name": "lib",
+                "version": "1.0.0",
+                "purl": "pkg:npm/lib@1.0.0",
+                "licenses": [
+                  "MIT"
+                ]
+              }
+            ]
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": false,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 1,
+              "untracked": 0,
+              "reason": "older"
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "code and dependency scans are dated separately",
+      "steps": [
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r1",
+              "scan": {
+                "started_at": "2027-01-05T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
+            }
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "kind": "sca",
+              "report_id": "d1",
+              "scan": {
+                "started_at": "2027-01-02T10:00:00+01:00",
+                "tool": {
+                  "name": "grype"
+                },
+                "errors": []
+              },
+              "sbom_tool": {
+                "name": "syft"
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "a",
+                  "vulnerability_id": "CVE-2027-a",
+                  "package": {
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "type": "npm",
+                    "purl": "pkg:npm/lib@1.0.0"
+                  },
+                  "severity": "high",
+                  "title": "Title"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 1,
+              "reopened": 0,
+              "still_open": 0,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "a": "open"
+            },
+            "inventory": null
+          }
+        },
+        {
+          "request": {
+            "report": {
+              "schema_version": "1.0",
+              "report_id": "r2",
+              "scan": {
+                "started_at": "2027-01-06T10:00:00+01:00",
+                "tool": {
+                  "name": "opengrep"
+                },
+                "rule_sets": [
+                  {
+                    "name": "default"
+                  }
+                ],
+                "scanned_paths": [
+                  "a.py",
+                  "b.py"
+                ],
+                "errors": []
+              },
+              "source": {
+                "branch": "main"
+              },
+              "findings": [
+                {
+                  "fingerprint": "x",
+                  "rule": {
+                    "id": "rule-x",
+                    "rule_set": "default"
+                  },
+                  "title": "Title",
+                  "severity": "high",
+                  "message": "Message",
+                  "location": {
+                    "path": "a.py",
+                    "start_line": 1
+                  }
+                }
+              ]
+            },
+            "files_listed": true,
+            "missing_paths": []
+          },
+          "expected": {
+            "added": true,
+            "summary": {
+              "tracked": true,
+              "new": 0,
+              "reopened": 0,
+              "still_open": 1,
+              "fixed": 0,
+              "untracked": 0,
+              "reason": null
+            },
+            "statuses": {
+              "x": "open"
             }
           }
         }

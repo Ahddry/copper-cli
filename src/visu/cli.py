@@ -296,9 +296,7 @@ def _upload(args: argparse.Namespace) -> int:
         source=args.source,
     )
     if is_dependency_report(args.report):
-        if url:
-            raise ReportError("The API client does not send dependency reports yet")
-        summary, added = _upload_dependencies(args, str(uri), options)
+        summary, added = _upload_dependencies(args, url, uri, options)
     else:
         if args.sbom is not None:
             raise ReportError("--sbom only applies to dependency reports")
@@ -315,9 +313,9 @@ def _upload(args: argparse.Namespace) -> int:
 
 
 def _upload_dependencies(
-    args: argparse.Namespace, uri: str, options: Options
+    args: argparse.Namespace, url: str | None, uri: str | None, options: Options
 ) -> tuple[Summary, bool]:
-    """Send a dependency report and its SBOM to the database."""
+    """Send a dependency report and its SBOM to the API or to the database."""
     report = load_any(args.report)
     if not isinstance(report, ScaReport):
         raise ReportError(f"{args.report}: not a dependency report")
@@ -326,8 +324,12 @@ def _upload_dependencies(
             raise ReportError(f"--source is not a directory: {args.source}")
         report = mark_direct(report, args.source)
     components = None if args.sbom is None else read_components(args.sbom)
-    with open_store(uri, os.environ.get("VISU_MONGODB_DATABASE")) as store:
-        return upload_dependencies(store, report, replace(options, source=None), components)
+    options = replace(options, source=None)
+    if url:
+        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+        return client.upload_dependencies(report, options, components)
+    with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+        return upload_dependencies(store, report, options, components)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -106,9 +106,11 @@ Les droits sont donnés projet par projet. La personne qui crée un projet en es
 
 | Rôle sur le projet | Droits |
 |---|---|
-| Clé de CI | Envoyer un scan, lire les chemins ouverts |
+| Clé de CI | Envoyer un scan (code ou dépendances), lire les chemins ouverts |
 | Membre | Lire, qualifier, commenter |
 | Propriétaire | En plus : membres et leur rôle, branche suivie, clés |
+
+La recherche d'un paquet (`GET /components`) ne porte que sur les projets auxquels la personne a accès.
 
 Un projet auquel on n'a pas accès répond `404`, pour ne pas révéler son existence. Il peut y avoir plusieurs propriétaires, et le dernier ne peut pas être retiré. L'auteur d'un changement vient de l'authentification, jamais du corps de la requête.
 
@@ -128,3 +130,11 @@ Celles de ce document, avec les précisions suivantes. Les [cas de test](api/tra
 6. Un `report_id` déjà reçu ne change rien : réponse `200` avec le résumé d'origine.
 7. Pour un scan non pris en compte, le résumé décrit ce qu'il aurait changé.
 8. Les envois d'un même projet sont traités l'un après l'autre.
+
+Pour un rapport de dépendances (`report.kind` vaut `sca`) :
+
+9. Les résultats de même fingerprint (plusieurs versions d'un paquet) forment une seule entrée.
+10. Quelque chose a été vérifié si `components` n'est pas vide ; si `components` est absent, si le rapport a un `sbom_tool` ou au moins un résultat. `components: []` (SBOM vide) n'est pas la même chose que `components` absent.
+11. Une entrée absente du scan est fermée, quel que soit le moteur, si quelque chose a été vérifié et que `scan.errors` est vide.
+12. L'inventaire n'est remplacé que par un scan pris en compte dont `components` n'est pas vide.
+13. La date du dernier scan pris en compte est distincte pour le code et pour les dépendances.
