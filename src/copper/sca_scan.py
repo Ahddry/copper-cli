@@ -16,7 +16,7 @@ from copper.adapters.grype import parse_grype
 from copper.jsontools import ReportError, as_object, load_json, optional_str
 from copper.manifests import mark_direct
 from copper.model import ScanError, Tool
-from copper.sast_scan import read_source
+from copper.sast_scan import Step, read_source, silent
 from copper.sca import ScaReport
 
 
@@ -104,6 +104,7 @@ def scan_dependencies(
     sbom_tool: SbomTool = SbomTool.SYFT,
     engine: ScaEngine = ScaEngine.GRYPE,
     install_deps: bool = False,
+    step: Step = silent,
 ) -> tuple[ScaReport, dict[str, object]]:
     """Analyse a project directory. Return the report and the CycloneDX SBOM behind it."""
     if not target.is_dir():
@@ -122,6 +123,7 @@ def scan_dependencies(
         workdir = Path(temporary)
         sbom_path = workdir / "bom.cdx.json"
         command = sbom_command(sbom_tool, generator, project, sbom_path, install_deps)
+        step(f"Listing the dependencies with {sbom_tool.value}")
         _run(sbom_tool.value, command, workdir)
         if not sbom_path.is_file():
             raise ReportError(f"{sbom_tool.value} wrote no SBOM")
@@ -132,6 +134,7 @@ def scan_dependencies(
         grype = engine is ScaEngine.GRYPE
         output = workdir / ("grype.json" if grype else "reports")
         extra = config if grype and config.is_file() else None
+        step(f"Looking for vulnerabilities with {engine.value}")
         _run(engine.value, engine_command(engine, scanner, sbom_path, output, extra), workdir)
         found = [output] if output.is_file() else sorted(output.rglob("depscan.findings.json"))
         if len(found) != 1:

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from enum import StrEnum
@@ -34,6 +34,13 @@ _LOCAL_ID = re.compile(rf"^(?:.*\.)?{CACHE_MARKER}\.([a-z-]+)\.[0-9a-f]{{12}}\."
 _QUOTED_ID = re.compile(rf"(?:[\w-]*\.)*{CACHE_MARKER}\.([a-z-]+)\.[0-9a-f]{{12}}\.")
 # Variables naming the branch when a CI checks out a detached commit.
 _CI_BRANCHES = ("GITHUB_REF_NAME", "CI_COMMIT_REF_NAME", "BRANCH_NAME")
+
+# Told the name of each slow step, for a display.
+Step = Callable[[str], None]
+
+
+def silent(description: str) -> None:
+    """Ignore the steps."""
 
 
 class Engine(StrEnum):
@@ -141,6 +148,7 @@ def scan(
     engine: Engine = Engine.OPENGREP,
     rule_sets: Sequence[str] = (DEFAULT,),
     fetch: Fetch = download,
+    step: Step = silent,
 ) -> Report:
     """Scan a directory or a file with the given rule sets.
 
@@ -151,6 +159,7 @@ def scan(
     root = target.resolve() if target.is_dir() else target.resolve().parent
     relative = "." if target.is_dir() else target.name
     names = list(dict.fromkeys(rule_sets))
+    step("Preparing the rule sets")
     configs = [
         DEFAULT_REFERENCE if name == DEFAULT else str(fetch_rules(PINNED[name], fetch))
         for name in names
@@ -158,6 +167,7 @@ def scan(
 
     started = datetime.now().astimezone()
     clock = time.monotonic()
+    step(f"Scanning with {engine.value}")
     document = _run_engine(engine, configs, root, relative)
     duration = round(time.monotonic() - clock, 1)
 

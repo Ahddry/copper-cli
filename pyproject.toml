@@ -1,10 +1,11 @@
 [project]
 name = "copper-cli"
-version = "0.19.0"
+version = "0.20.0"
 description = "Tools to run, read, track and upload SAST and SCA reports"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "rich>=15.0.0",
     "tabulate>=0.10.0",
 ]
 
