@@ -1,6 +1,6 @@
 [project]
-name = "visu"
-version = "1.0.0.dev0"
+name = "copper-cli"
+version = "0.19.0"
 description = "Tools to run, read, track and upload SAST and SCA reports"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-visu = "visu.cli:main"
+copper = "copper.cli:main"
 
 [project.optional-dependencies]
 mongodb = [
@@ -28,6 +28,9 @@ dev = [
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "copper"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

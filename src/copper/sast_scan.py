@@ -13,10 +13,10 @@ from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from visu.adapters.semgrep import parse_semgrep
-from visu.jsontools import ReportError, as_list, as_object, as_str, load_json
-from visu.model import Report, ScanError, Source, Tool
-from visu.rulesets import (
+from copper.adapters.semgrep import parse_semgrep
+from copper.jsontools import ReportError, as_list, as_object, as_str, load_json
+from copper.model import Report, ScanError, Source, Tool
+from copper.rulesets import (
     CACHE_MARKER,
     DEFAULT,
     DEFAULT_REFERENCE,
@@ -74,7 +74,7 @@ def _run_engine(engine: Engine, configs: Sequence[str], root: Path, target: str)
     if executable is None:
         other = Engine.SEMGREP if engine is Engine.OPENGREP else Engine.OPENGREP
         raise ReportError(f"{engine.value} is not installed (or use --engine {other.value})")
-    with tempfile.TemporaryDirectory(prefix="visu-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="copper-") as temporary:
         output = Path(temporary) / "report.json"
         command = build_command(engine, executable, configs, output, target)
         # The command is a fixed list of arguments, without any shell.

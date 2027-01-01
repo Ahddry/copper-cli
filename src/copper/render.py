@@ -11,9 +11,9 @@ from enum import StrEnum
 
 from tabulate import tabulate
 
-from visu.model import Report
-from visu.sca import ScaReport
-from visu.summary import Detail, Section, detail_section, notices, severity_section
+from copper.model import Report
+from copper.sca import ScaReport
+from copper.summary import Detail, Section, detail_section, notices, severity_section
 
 
 class Format(StrEnum):

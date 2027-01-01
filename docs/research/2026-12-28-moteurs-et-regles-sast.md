@@ -5,7 +5,7 @@ date: 2026-12-28
 
 # Contexte de ce document
 
-**Pourquoi** : préparer la commande `visu sast` (lot 3 de la réécriture), qui lance Semgrep ou Opengrep avec des jeux de règles optionnels.
+**Pourquoi** : préparer la commande `copper sast` (lot 3 de la réécriture), qui lance Semgrep ou Opengrep avec des jeux de règles optionnels.
 
 **Comment** : recherche documentaire menée par un agent d'IA (`researcher`), à partir d'une question anonymisée. Le rapport est reproduit tel que rendu. Aucune commande n'a été exécutée et les sources n'ont pas été relues : vérifier à la source avant toute décision juridique ou de chaîne d'approvisionnement.
 

@@ -9,22 +9,22 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from visu.api_client import ApiClient
-from visu.gate import GateResult, Thresholds, evaluate
-from visu.jsontools import ReportError
-from visu.loader import is_dependency_report, lists_scanned_files, load_any, load_report
-from visu.manifests import mark_direct
-from visu.model import report_to_dict
-from visu.normalize import normalise_report
-from visu.render import Format, render
-from visu.rulesets import CHOICES, DEFAULT
-from visu.sarif_export import report_to_sarif, sca_to_sarif
-from visu.sast_scan import Engine, scan
-from visu.sbom import read_components
-from visu.sca import ScaReport, sca_to_dict
-from visu.sca_scan import SbomTool, ScaEngine, scan_dependencies
-from visu.summary import Detail, notices
-from visu.upload import Options, Store, Summary, project_name, upload, upload_dependencies
+from copper.api_client import ApiClient
+from copper.gate import GateResult, Thresholds, evaluate
+from copper.jsontools import ReportError
+from copper.loader import is_dependency_report, lists_scanned_files, load_any, load_report
+from copper.manifests import mark_direct
+from copper.model import report_to_dict
+from copper.normalize import normalise_report
+from copper.render import Format, render
+from copper.rulesets import CHOICES, DEFAULT
+from copper.sarif_export import report_to_sarif, sca_to_sarif
+from copper.sast_scan import Engine, scan
+from copper.sbom import read_components
+from copper.sca import ScaReport, sca_to_dict
+from copper.sca_scan import SbomTool, ScaEngine, scan_dependencies
+from copper.summary import Detail, notices
+from copper.upload import Options, Store, Summary, project_name, upload, upload_dependencies
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -46,7 +46,7 @@ _NOT_IN_ALL = {Detail.OWASP_2021, Detail.OWASP_2017, Detail.OWASP_ALL}
 
 def build_parser() -> argparse.ArgumentParser:
     """Declare the commands and their options."""
-    parser = argparse.ArgumentParser(prog="visu", description="Read and check SAST reports.")
+    parser = argparse.ArgumentParser(prog="copper", description="Read and check SAST reports.")
     commands = parser.add_subparsers(dest="command", required=True)
     show = commands.add_parser("show", help="summarise a SAST or SCA report")
     show.add_argument("report", type=Path)
@@ -97,16 +97,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"rule set, repeatable; '{DEFAULT}' alone when not given",
     )
     scanning.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
-    scanning.add_argument("-o", "--output", type=Path, help="default: visu-sast-report.<format>")
+    scanning.add_argument("-o", "--output", type=Path, help="default: copper-sast-report.<format>")
     scanning.add_argument("-q", "--quiet", action="store_true", help="print nothing on success")
 
     uploading = commands.add_parser(
         "upload",
         help="record a report in the tracking database",
-        description="Destination: VISU_API_URL and VISU_API_TOKEN, or VISU_MONGODB_URI.",
+        description="Destination: COPPER_API_URL and COPPER_API_TOKEN, or COPPER_MONGODB_URI.",
     )
     uploading.add_argument("report", type=Path)
-    uploading.add_argument("--project", help="default: $VISU_PROJECT")
+    uploading.add_argument("--project", help="default: $COPPER_PROJECT")
     uploading.add_argument(
         "--source",
         type=Path,
@@ -132,8 +132,10 @@ def build_parser() -> argparse.ArgumentParser:
         "-e", "--engine", type=ScaEngine, choices=list(ScaEngine), default=ScaEngine.GRYPE
     )
     dependencies.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
-    dependencies.add_argument("-o", "--output", type=Path, help="default: visu-sca-report.<format>")
-    dependencies.add_argument("--sbom-output", type=Path, default=Path("visu-sbom.cdx.json"))
+    dependencies.add_argument(
+        "-o", "--output", type=Path, help="default: copper-sca-report.<format>"
+    )
+    dependencies.add_argument("--sbom-output", type=Path, default=Path("copper-sbom.cdx.json"))
     dependencies.add_argument(
         "--install-deps",
         action="store_true",
@@ -200,7 +202,7 @@ def _write(path: Path, document: dict[str, object]) -> None:
 def _sast(args: argparse.Namespace) -> int:
     """Scan, save the report and summarise it. Findings do not change the exit code."""
     report = scan(args.target, args.engine, args.rules or [DEFAULT])
-    output = args.output or Path(f"visu-sast-report.{args.format}")
+    output = args.output or Path(f"copper-sast-report.{args.format}")
     _write(output, report_to_sarif(report) if args.format == "sarif" else report_to_dict(report))
     if not args.quiet:
         colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -211,7 +213,7 @@ def _sast(args: argparse.Namespace) -> int:
 
 def _sca(args: argparse.Namespace) -> int:
     """Analyse the dependencies, save the SBOM and the report, and summarise."""
-    output = args.output or Path(f"visu-sca-report.{args.format}")
+    output = args.output or Path(f"copper-sca-report.{args.format}")
     if output.resolve() == args.sbom_output.resolve():
         raise ReportError("--output and --sbom-output name the same file")
     report, sbom = scan_dependencies(args.target, args.sbom, args.engine, args.install_deps)
@@ -246,9 +248,9 @@ def _normalize(args: argparse.Namespace) -> int:
 def open_store(uri: str, database: str | None) -> Iterator[Store]:
     """Connect to MongoDB. Its driver is an optional dependency."""
     try:
-        from visu.mongo import DEFAULT_DATABASE, MongoStore
+        from copper.mongo import DEFAULT_DATABASE, MongoStore
     except ImportError as error:
-        raise ReportError("MongoDB support is missing: install 'visu[mongodb]'") from error
+        raise ReportError("MongoDB support is missing: install 'copper-cli[mongodb]'") from error
     store = MongoStore(uri, database or DEFAULT_DATABASE)
     try:
         yield store
@@ -276,18 +278,18 @@ def _print_upload(summary: Summary, project: str, added: bool) -> None:
 
 def _upload(args: argparse.Namespace) -> int:
     """Send a report to the API or to the database, whichever is configured."""
-    url = os.environ.get("VISU_API_URL")
-    uri = os.environ.get("VISU_MONGODB_URI")
+    url = os.environ.get("COPPER_API_URL")
+    uri = os.environ.get("COPPER_MONGODB_URI")
     if url and uri:
-        raise ReportError("Two destinations: set VISU_API_URL or VISU_MONGODB_URI, not both")
+        raise ReportError("Two destinations: set COPPER_API_URL or COPPER_MONGODB_URI, not both")
     if not url and not uri:
         if args.require:
-            raise ReportError("No destination: set VISU_API_URL or VISU_MONGODB_URI")
-        print("No destination configured (VISU_API_URL, VISU_MONGODB_URI): nothing uploaded.")
+            raise ReportError("No destination: set COPPER_API_URL or COPPER_MONGODB_URI")
+        print("No destination configured (COPPER_API_URL, COPPER_MONGODB_URI): nothing uploaded.")
         return 0
-    project = args.project or os.environ.get("VISU_PROJECT")
+    project = args.project or os.environ.get("COPPER_PROJECT")
     if not project:
-        raise ReportError("No project: use --project or set VISU_PROJECT")
+        raise ReportError("No project: use --project or set COPPER_PROJECT")
     project = project_name(project)
     options = Options(
         project=project,
@@ -303,10 +305,10 @@ def _upload(args: argparse.Namespace) -> int:
         options = replace(options, files_listed=lists_scanned_files(args.report))
         report = load_report(args.report, args.source)
         if url:
-            client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+            client = ApiClient(url, os.environ.get("COPPER_API_TOKEN", ""))
             summary, added = client.upload(report, options)
         else:
-            with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+            with open_store(str(uri), os.environ.get("COPPER_MONGODB_DATABASE")) as store:
                 summary, added = upload(store, report, options)
     _print_upload(summary, project, added)
     return 0
@@ -326,9 +328,9 @@ def _upload_dependencies(
     components = None if args.sbom is None else read_components(args.sbom)
     options = replace(options, source=None)
     if url:
-        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+        client = ApiClient(url, os.environ.get("COPPER_API_TOKEN", ""))
         return client.upload_dependencies(report, options, components)
-    with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+    with open_store(str(uri), os.environ.get("COPPER_MONGODB_DATABASE")) as store:
         return upload_dependencies(store, report, options, components)
 
 
@@ -341,7 +343,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         commands["sca"] = _sca
         return commands[args.command](args)
     except (ValueError, OSError) as error:
-        print(f"visu: {error}", file=sys.stderr)
+        print(f"copper: {error}", file=sys.stderr)
         return 2
 
 

@@ -11,13 +11,13 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from visu.adapters.depscan import parse_depscan
-from visu.adapters.grype import parse_grype
-from visu.jsontools import ReportError, as_object, load_json, optional_str
-from visu.manifests import mark_direct
-from visu.model import ScanError, Tool
-from visu.sast_scan import read_source
-from visu.sca import ScaReport
+from copper.adapters.depscan import parse_depscan
+from copper.adapters.grype import parse_grype
+from copper.jsontools import ReportError, as_object, load_json, optional_str
+from copper.manifests import mark_direct
+from copper.model import ScanError, Tool
+from copper.sast_scan import read_source
+from copper.sca import ScaReport
 
 
 class SbomTool(StrEnum):
@@ -64,7 +64,7 @@ def engine_command(
 
 
 def _find(name: str, option: str) -> str:
-    """Path of a tool, which visu does not install."""
+    """Path of a tool, which copper does not install."""
     executable = shutil.which(name)
     if executable is None:
         raise ReportError(f"{name} is not installed (or choose another one with {option})")
@@ -118,7 +118,7 @@ def scan_dependencies(
 
     started = datetime.now().astimezone()
     clock = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="visu-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="copper-") as temporary:
         workdir = Path(temporary)
         sbom_path = workdir / "bom.cdx.json"
         command = sbom_command(sbom_tool, generator, project, sbom_path, install_deps)

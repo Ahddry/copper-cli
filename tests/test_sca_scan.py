@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from visu.cli import main
-from visu.loader import load_any
-from visu.manifests import read_declared
-from visu.sca import Package, ScaReport, sca_from_dict, sca_to_dict
-from visu.sca_scan import SbomTool, ScaEngine, engine_command, sbom_command
+from copper.cli import main
+from copper.loader import load_any
+from copper.manifests import read_declared
+from copper.sca import Package, ScaReport, sca_from_dict, sca_to_dict
+from copper.sca_scan import SbomTool, ScaEngine, engine_command, sbom_command
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

@@ -5,15 +5,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from visu.model import Finding, Report, Severity
-from visu.referential import (
+from copper.model import Finding, Report, Severity
+from copper.referential import (
     CWE_TOP25,
     CWE_TOP25_YEAR,
     OWASP_EDITIONS,
     OWASP_LATEST_EDITION,
     OWASP_NAMES,
 )
-from visu.sca import ScaFinding, ScaReport
+from copper.sca import ScaFinding, ScaReport
 
 
 class Detail(StrEnum):
@@ -135,7 +135,7 @@ def _direct(findings: list[ScaFinding]) -> Section:
         notes.append(f"Vulnerabilities in other packages: {indirect}.")
     if unknown:
         notes.append(
-            f"Vulnerabilities where it is unknown: {unknown} (give --source, or use visu sca)."
+            f"Vulnerabilities where it is unknown: {unknown} (give --source, or use copper sca)."
         )
     return replace(ranked, note=" ".join(notes) or None, note_icon="💡")
 

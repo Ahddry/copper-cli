@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from visu.model import report_from_dict, report_to_dict
+from copper.model import report_from_dict, report_to_dict
 
 EXAMPLE = Path(__file__).parent.parent / "docs" / "datamodel-example.jsonc"
 # A JSON string, kept as is, or a line comment, removed.

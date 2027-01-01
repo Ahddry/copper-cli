@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from visu.adapters.sarif import parse_sarif
-from visu.jsontools import ReportError, load_json
-from visu.model import Level, Severity, Suppression, SuppressionKind, Weakness
+from copper.adapters.sarif import parse_sarif
+from copper.jsontools import ReportError, load_json
+from copper.model import Level, Severity, Suppression, SuppressionKind, Weakness
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

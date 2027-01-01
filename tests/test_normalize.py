@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from visu.cli import main
-from visu.loader import load_report
-from visu.redaction import REDACTED
+from copper.cli import main
+from copper.loader import load_report
+from copper.redaction import REDACTED
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

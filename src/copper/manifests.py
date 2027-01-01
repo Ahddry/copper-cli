@@ -11,8 +11,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from visu.jsontools import ReportError, as_object, load_json
-from visu.sca import Package, ScaFinding, ScaReport, package_key
+from copper.jsontools import ReportError, as_object, load_json
+from copper.sca import Package, ScaFinding, ScaReport, package_key
 
 # Installed or generated trees, whose manifests are not those of the project.
 _SKIPPED = {"node_modules", "vendor", "venv", "dist", "build", "target", "__pycache__"}

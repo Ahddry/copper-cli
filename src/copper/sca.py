@@ -7,8 +7,8 @@ from dataclasses import asdict, dataclass, field
 from urllib.parse import unquote
 from uuid import uuid4
 
-from visu.jsontools import ReportError, as_list, as_object, as_str, optional_str, str_tuple
-from visu.model import (
+from copper.jsontools import ReportError, as_list, as_object, as_str, optional_str, str_tuple
+from copper.model import (
     SCHEMA_VERSION,
     CvssScore,
     Scan,

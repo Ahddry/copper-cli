@@ -12,10 +12,18 @@ from bson.errors import BSONError
 from pymongo import ASCENDING, MongoClient, UpdateOne
 from pymongo.errors import PyMongoError
 
-from visu.jsontools import ReportError, as_int, as_list, as_object, as_str, optional_str, str_tuple
-from visu.model import Severity, report_to_dict
-from visu.sca import ScaReport, sca_to_dict
-from visu.tracking import (
+from copper.jsontools import (
+    ReportError,
+    as_int,
+    as_list,
+    as_object,
+    as_str,
+    optional_str,
+    str_tuple,
+)
+from copper.model import Severity, report_to_dict
+from copper.sca import ScaReport, sca_to_dict
+from copper.tracking import (
     Event,
     EventKind,
     Qualification,
@@ -24,9 +32,9 @@ from visu.tracking import (
     TrackedFinding,
     TrackedVulnerability,
 )
-from visu.upload import Inventory, Project, ScanRecord, Summary, summary_from
+from copper.upload import Inventory, Project, ScanRecord, Summary, summary_from
 
-DEFAULT_DATABASE = "visu"
+DEFAULT_DATABASE = "copper"
 # A lock left by a killed job expires after this delay.
 _LOCK_DURATION = timedelta(minutes=5)
 _LOCK_ATTEMPTS = 60

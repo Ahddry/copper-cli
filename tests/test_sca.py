@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from visu.cli import main
-from visu.loader import load_any
-from visu.model import Severity
-from visu.sca import Package, ScaReport, package_key, sca_fingerprint
+from copper.cli import main
+from copper.loader import load_any
+from copper.model import Severity
+from copper.sca import Package, ScaReport, package_key, sca_fingerprint
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GRYPE = FIXTURES / "grype.json"

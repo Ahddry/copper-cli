@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from visu.jsontools import ReportError, as_object, load_json, optional_str
+from copper.jsontools import ReportError, as_object, load_json, optional_str
 
 
 @dataclass(frozen=True, slots=True)

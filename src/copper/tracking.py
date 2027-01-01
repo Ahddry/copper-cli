@@ -8,8 +8,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from visu.model import Finding, Report, Severity
-from visu.sca import ScaFinding, ScaReport, package_key
+from copper.model import Finding, Report, Severity
+from copper.sca import ScaFinding, ScaReport, package_key
 
 
 class Status(StrEnum):

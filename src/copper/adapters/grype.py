@@ -1,8 +1,8 @@
 """Convert the native JSON report of Grype."""
 
-from visu.jsontools import as_list, as_object, as_str, optional_str, str_tuple
-from visu.model import CvssScore, Scan, Severity, Tool, Weakness
-from visu.sca import Package, ScaFinding, ScaReport, canonical_id, sca_fingerprint
+from copper.jsontools import as_list, as_object, as_str, optional_str, str_tuple
+from copper.model import CvssScore, Scan, Severity, Tool, Weakness
+from copper.sca import Package, ScaFinding, ScaReport, canonical_id, sca_fingerprint
 
 # "Unknown" severities are handled like a SARIF result without any severity.
 _SEVERITIES = {

@@ -2,9 +2,9 @@
 
 from urllib.parse import unquote
 
-from visu.jsontools import as_list, as_object, as_str, optional_str, str_tuple
-from visu.model import Scan, Severity, Tool, Weakness
-from visu.sca import Package, ScaFinding, ScaReport, canonical_id, sca_fingerprint
+from copper.jsontools import as_list, as_object, as_str, optional_str, str_tuple
+from copper.model import Scan, Severity, Tool, Weakness
+from copper.sca import Package, ScaFinding, ScaReport, canonical_id, sca_fingerprint
 
 
 def _package(purl: str) -> Package:

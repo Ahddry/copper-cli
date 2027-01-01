@@ -12,14 +12,14 @@ import bson
 import pytest
 from test_upload import MemoryStore, finding, report
 
-from visu import cli
-from visu.cli import main
-from visu.model import Scan, ScanError, Severity, Source, Tool
-from visu.mongo import MongoStore, vulnerability_from
-from visu.sbom import Component, read_components
-from visu.sca import Package, ScaFinding, ScaReport, sca_fingerprint, sca_to_dict
-from visu.tracking import Status
-from visu.upload import Options, Summary, upload, upload_dependencies
+from copper import cli
+from copper.cli import main
+from copper.model import Scan, ScanError, Severity, Source, Tool
+from copper.mongo import MongoStore, vulnerability_from
+from copper.sbom import Component, read_components
+from copper.sca import Package, ScaFinding, ScaReport, sca_fingerprint, sca_to_dict
+from copper.tracking import Status
+from copper.upload import Options, Summary, upload, upload_dependencies
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -143,8 +143,8 @@ def test_command(
         yield store
 
     monkeypatch.setattr(cli, "open_store", opened)
-    monkeypatch.delenv("VISU_API_URL", raising=False)
-    monkeypatch.setenv("VISU_MONGODB_URI", "mongodb://example")
+    monkeypatch.delenv("COPPER_API_URL", raising=False)
+    monkeypatch.setenv("COPPER_MONGODB_URI", "mongodb://example")
     native, sbom = tmp_path / "sca.json", tmp_path / "sbom.json"
     native.write_text(json.dumps(sca_to_dict(scan(dependency("a")))))
     sbom.write_text('{"bomFormat": "CycloneDX", "components": [{"name": "a", "version": "1"}]}')
@@ -156,17 +156,17 @@ def test_command(
         main(["upload", str(FIXTURES / "semgrep.json"), "--project", "app", "--sbom", str(sbom)])
         == 2
     )
-    monkeypatch.delenv("VISU_MONGODB_URI")
-    monkeypatch.setenv("VISU_API_URL", "https://example.org")
+    monkeypatch.delenv("COPPER_MONGODB_URI")
+    monkeypatch.setenv("COPPER_API_URL", "https://example.org")
     assert main(["upload", str(native), "--project", "app"]) == 2
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VISU_TEST_MONGODB_URI"), reason="needs a MongoDB to write to"
+    not os.environ.get("COPPER_TEST_MONGODB_URI"), reason="needs a MongoDB to write to"
 )
 def test_on_a_real_database() -> None:
     """Vulnerabilities and inventory on MongoDB, in a database dropped afterwards."""
-    uri, name = os.environ["VISU_TEST_MONGODB_URI"], f"visu_test_{uuid4().hex[:8]}"
+    uri, name = os.environ["COPPER_TEST_MONGODB_URI"], f"copper_test_{uuid4().hex[:8]}"
     store = MongoStore(uri, name)
     try:
         options = Options(project="app")

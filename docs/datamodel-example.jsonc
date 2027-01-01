@@ -1,4 +1,4 @@
-// Exemple de rapport natif visu, le plus complet possible. Voir datamodel.md.
+// Exemple de rapport natif copper, le plus complet possible. Voir datamodel.md.
 // Toutes les valeurs sont fictives. Un vrai rapport est en JSON, sans commentaires.
 {
     "schema_version": "1.0", // version du format, contrôlée à la lecture

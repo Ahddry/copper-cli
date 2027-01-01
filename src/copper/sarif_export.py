@@ -5,9 +5,9 @@ SARIF cannot carry everything: the native JSON stays the complete report.
 
 from urllib.parse import quote
 
-from visu.adapters.sarif import FINGERPRINT_KEY
-from visu.model import Finding, Report, Severity, SuppressionKind
-from visu.sca import ScaReport
+from copper.adapters.sarif import FINGERPRINT_KEY
+from copper.model import Finding, Report, Severity, SuppressionKind
+from copper.sca import ScaReport
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 # Level and "security-severity" score, the GitHub convention, of each severity.

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from visu.cli import main
-from visu.gate import Thresholds, evaluate
-from visu.model import (
+from copper.cli import main
+from copper.gate import Thresholds, evaluate
+from copper.model import (
     Finding,
     Location,
     Report,

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from visu.jsontools import ReportError, load_json
-from visu.model import CvssScore, report_from_dict
+from copper.jsontools import ReportError, load_json
+from copper.model import CvssScore, report_from_dict
 
 EXAMPLE = Path(__file__).parent / "fixtures" / "audit.json"
 

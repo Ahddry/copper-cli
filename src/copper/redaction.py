@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from visu.model import Finding, Recommendation
+from copper.model import Finding, Recommendation
 
 REDACTED = "[redacted: possible secret]"
 
