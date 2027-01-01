@@ -12,6 +12,7 @@ from enum import StrEnum
 from tabulate import tabulate
 
 from visu.model import Report
+from visu.sca import ScaReport
 from visu.summary import Detail, Section, detail_section, notices, severity_section
 
 
@@ -57,7 +58,7 @@ def _table(
         shown = clean(label, fmt)
         if label in _COLOURS:
             shown = _paint(shown, _COLOURS[label], colour)
-        rows.append([shown, str(count)])
+        rows.append([shown, clean(str(count), fmt) if isinstance(count, str) else str(count)])
     if rows and section.total is not None:
         total = str(section.total)
         if section.count_rows:
@@ -74,7 +75,7 @@ def _table(
     body = (
         tabulate(
             rows,
-            headers=[section.header, "Count"],
+            headers=[section.header, section.value_header],
             tablefmt=style or _TABLE_STYLES[fmt],
             colalign=("left", "right"),
             disable_numparse=True,
@@ -90,7 +91,7 @@ def _table(
 
 
 def render(
-    report: Report,
+    report: Report | ScaReport,
     details: Sequence[Detail],
     fmt: Format,
     colour: bool = False,
@@ -109,6 +110,10 @@ def render(
     grid = "rounded_grid" if console else None
     blocks.append(_table(severity_section(report), fmt, colour, verbose, grid))
     sections = (detail_section(report, detail) for detail in details)
-    blocks += [_table(s, fmt, colour, verbose) for s in sections if verbose or not s.is_empty]
+    blocks += [
+        _table(s, fmt, colour, verbose)
+        for s in sections
+        if s is not None and (verbose or not s.is_empty)
+    ]
     blocks += [f"🚨 {notice}" if console else notice for notice in notices(report)]
     return "\n\n".join(blocks) + "\n"

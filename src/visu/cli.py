@@ -11,7 +11,7 @@ from pathlib import Path
 from visu.api_client import ApiClient
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
-from visu.loader import lists_scanned_files, load_report
+from visu.loader import lists_scanned_files, load_any, load_report
 from visu.model import report_to_dict
 from visu.normalize import normalise_report
 from visu.render import Format, render
@@ -30,6 +30,8 @@ _DETAIL_FLAGS = {
     Detail.CWE: ("-c --cwe", "CWE weaknesses"),
     Detail.FILES: ("-f --files", "files with vulnerabilities"),
     Detail.CLASSES: ("-C --vuln-class", "vulnerability classes (Semgrep)"),
+    Detail.PACKAGES: ("-p --packages", "vulnerable packages (SCA)"),
+    Detail.EXPLOITED: ("-k --kev", "known exploited vulnerabilities (SCA)"),
 }
 # Older editions are only shown when asked for.
 _NOT_IN_ALL = {Detail.OWASP_2021, Detail.OWASP_2017, Detail.OWASP_ALL}
@@ -39,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Declare the commands and their options."""
     parser = argparse.ArgumentParser(prog="visu", description="Read and check SAST reports.")
     commands = parser.add_subparsers(dest="command", required=True)
-    show = commands.add_parser("show", help="summarise a Semgrep, SARIF or visu report")
+    show = commands.add_parser("show", help="summarise a SAST or SCA report")
     show.add_argument("report", type=Path)
     show.add_argument("-a", "--all", action="store_true", help="every section, latest OWASP only")
     for detail, (flags, text) in _DETAIL_FLAGS.items():
@@ -50,12 +52,17 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("-F", "--format", type=Format, choices=list(Format), default=Format.CONSOLE)
     show.add_argument("-o", "--output", type=Path, help="write to this file instead of the console")
 
-    gate = commands.add_parser("gate", help="check a report against High and Critical limits")
+    gate = commands.add_parser(
+        "gate", help="check a SAST or SCA report against High and Critical limits"
+    )
     gate.add_argument("report", type=Path)
     gate.add_argument("--max-high", type=int, help="exceeded above this number of findings")
     gate.add_argument("--max-high-percent", type=float, help="exceeded above this share")
     gate.add_argument(
         "--min-high", type=int, help="apply the percentage only from this number of findings"
+    )
+    gate.add_argument(
+        "--max-kev", type=int, help="known exploited vulnerabilities allowed (SCA only)"
     )
     gate.add_argument("--enforce", action="store_true", help="exit with 1 when a limit is exceeded")
 
@@ -104,7 +111,7 @@ def _show(args: argparse.Namespace) -> int:
     """Print or save the summary of a report."""
     details = [d for d in Detail if getattr(args, d.value) or (args.all and d not in _NOT_IN_ALL)]
     colour = args.output is None and sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    report = load_report(args.report)
+    report = load_any(args.report)
     text = render(report, details, args.format, colour, args.verbose)
     if args.output is None:
         sys.stdout.write(text)
@@ -134,8 +141,8 @@ def _print_gate(result: GateResult, enforce: bool) -> None:
 
 def _gate(args: argparse.Namespace) -> int:
     """Check the limits and tell the pipeline whether to stop."""
-    thresholds = Thresholds(args.max_high, args.max_high_percent, args.min_high)
-    report = load_report(args.report)
+    thresholds = Thresholds(args.max_high, args.max_high_percent, args.min_high, args.max_kev)
+    report = load_any(args.report)
     result = evaluate(report, thresholds)
     _print_gate(result, args.enforce)
     for notice in notices(report):

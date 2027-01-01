@@ -3,23 +3,28 @@
 from dataclasses import dataclass
 
 from visu.model import Report, Severity
+from visu.sca import ScaReport
 
 _COUNTED = {Severity.CRITICAL, Severity.HIGH}
 
 
 @dataclass(frozen=True, slots=True)
 class Thresholds:
-    """Limits applied to High and Critical findings. At least one maximum is required."""
+    """Limits of a gate. At least one maximum is required."""
 
     max_high: int | None = None
     max_high_percent: float | None = None
     # The percentage only applies from this number of findings, to spare small reports.
     min_high: int | None = None
+    # Dependency reports only: vulnerabilities known to be exploited.
+    max_kev: int | None = None
 
     def __post_init__(self) -> None:
         """Reject a gate that could never fail or that is misconfigured."""
-        if self.max_high is None and self.max_high_percent is None:
-            raise ValueError("set --max-high or --max-high-percent")
+        if self.max_high is None and self.max_high_percent is None and self.max_kev is None:
+            raise ValueError("set --max-high, --max-high-percent or --max-kev")
+        if self.max_kev is not None and self.max_kev < 0:
+            raise ValueError("--max-kev cannot be negative")
         if self.max_high is not None and self.max_high < 0:
             raise ValueError("--max-high cannot be negative")
         if self.max_high_percent is not None and not 0 <= self.max_high_percent <= 100:
@@ -57,10 +62,22 @@ class GateResult:
         return 100 * self.high / self.total if self.total else 0.0
 
 
-def evaluate(report: Report, thresholds: Thresholds) -> GateResult:
+def _exploited(report: Report | ScaReport) -> int:
+    """Count active known exploited vulnerabilities, refusing reports that cannot tell.
+
+    Missing data must not pass for an absence of exploited vulnerabilities.
+    """
+    if not isinstance(report, ScaReport):
+        raise ValueError("--max-kev only applies to dependency reports")
+    if any(f.kev is None for f in report.findings):
+        raise ValueError("--max-kev needs exploitation data, which this report does not carry")
+    return sum(bool(f.kev) and not f.suppressed for f in report.findings)
+
+
+def evaluate(report: Report | ScaReport, thresholds: Thresholds) -> GateResult:
     """Compare the report with the limits. A limit is exceeded only when strictly above it."""
-    active = [f for f in report.findings if not f.suppressed]
-    result = GateResult(sum(f.severity in _COUNTED for f in active), len(active), ())
+    severities = [f.severity for f in report.findings if not f.suppressed]
+    result = GateResult(sum(s in _COUNTED for s in severities), len(severities), ())
     checks: list[Check] = []
     if thresholds.max_high is not None:
         checks.append(
@@ -76,4 +93,9 @@ def evaluate(report: Report, thresholds: Thresholds) -> GateResult:
             checks.append(Check(True, f"{detail}, not applied below {minimum} findings"))
         else:
             checks.append(Check(result.percent <= thresholds.max_high_percent, detail))
+    if thresholds.max_kev is not None:
+        kev = _exploited(report)
+        checks.append(
+            Check(kev <= thresholds.max_kev, f"max-kev: {kev} (limit {thresholds.max_kev})")
+        )
     return GateResult(result.high, result.total, tuple(checks))

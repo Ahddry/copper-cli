@@ -2,10 +2,23 @@
 
 from pathlib import Path
 
+from visu.adapters.depscan import parse_depscan
+from visu.adapters.grype import parse_grype
 from visu.adapters.sarif import parse_sarif
 from visu.adapters.semgrep import parse_semgrep
 from visu.jsontools import ReportError, as_object, load_json
 from visu.model import Report, report_from_dict
+from visu.sca import ScaReport
+
+
+def load_any(path: Path) -> Report | ScaReport:
+    """Load a code (SAST) or dependency (SCA) report."""
+    data = as_object(load_json(path), str(path))
+    if "matches" in data and "descriptor" in data:
+        return parse_grype(data)
+    if "findings" in data and "schema_version" not in data:
+        return parse_depscan(data)
+    return load_report(path)
 
 
 def load_report(path: Path, source_root: Path | None = None) -> Report:

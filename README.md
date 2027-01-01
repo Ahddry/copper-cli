@@ -29,7 +29,7 @@ Semgrep OSS does not include the matched code in its reports, so it has to be re
 
 ## 1. visu show
 
-Summarises a Semgrep JSON report, a SARIF 2.1.0 report (gosec, Depscan, etc.) or a native `visu` report. The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.
+Summarises a code (SAST) report (Semgrep JSON, SARIF 2.1.0 or native `visu`) or a dependency (SCA) report (Grype JSON or `depscan.findings.json` from dep-scan 7). The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.
 
 ```bash
 uv run visu show report.json                 # Severity summary
@@ -48,6 +48,8 @@ uv run visu show report.json -a -F text -o summary.txt
 | `-c`, `--cwe` | CWE weaknesses, and how many findings are in the CWE Top 25 (2026) |
 | `-f`, `--files` | Files with vulnerabilities |
 | `-C`, `--vuln-class` | Vulnerability classes (Semgrep) |
+| `-p`, `--packages` | Vulnerable packages, and how many vulnerabilities have a fixed version (SCA) |
+| `-k`, `--kev` | Known exploited vulnerabilities (CISA KEV), with their EPSS probability (SCA) |
 | `-V`, `--verbose` | Also show empty sections and notes without information, hidden by default |
 | `-F`, `--format` | `console` (default), `text` or `markdown` |
 | `-o`, `--output` | Write to a file instead of the console |
@@ -56,9 +58,23 @@ When a scanner gives no 2025 category, it is computed from the CWE, using the [O
 
 Suppressed findings (`nosemgrep`, SARIF suppressions) are not counted; their number is shown apart. The command exits with 0 on success and 2 when the report cannot be read.
 
+### 1.1. Dependency reports
+
+[Grype](https://github.com/anchore/grype) is the recommended scanner, fed with a CycloneDX SBOM from [Syft](https://github.com/anchore/syft):
+
+```bash
+SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true syft scan dir:path/to/project -o cyclonedx-json=bom.cdx.json
+grype sbom:bom.cdx.json -o json --file grype.json
+uv run visu show -a grype.json
+```
+
+Without that variable Syft leaves out npm development dependencies. It also misses libraries copied into the code, which [cdxgen](https://github.com/cdxgen/cdxgen) can detect. It does not resolve builds either: from a `pom.xml` or an unlocked `requirements.txt` it only lists direct dependencies, so scan the built artefacts (JAR, WAR) or lock the dependencies.
+
+`visu` reads reports, it does not run these tools. Only the sections that apply are shown: languages (ecosystems), CWE, packages and exploited vulnerabilities. A dep-scan report carries no EPSS or KEV data. Vulnerabilities ignored by Grype rules or VEX are counted as suppressed. An unknown severity counts as Medium, and Negligible as Info.
+
 ## 2. visu gate
 
-Checks a report (same formats as `visu show`) against limits on High and Critical findings. Suppressed findings are not counted.
+Checks a code or dependency report (same formats as `visu show`) against limits on High and Critical findings. Suppressed findings are not counted.
 
 ```bash
 uv run visu gate report.json --max-high 5                                    # Warns only
@@ -71,9 +87,10 @@ uv run visu gate report.json --max-high-percent 20 --min-high 3 --enforce
 | `--max-high` | Exceeded when there are more findings than this number |
 | `--max-high-percent` | Exceeded when their share of all findings is above this percentage |
 | `--min-high` | Applies the percentage only from this number of findings |
+| `--max-kev` | Exceeded when there are more known exploited vulnerabilities (CISA KEV) than this number. Grype reports only |
 | `--enforce` | Makes an exceeded limit block the pipeline |
 
-At least one of `--max-high` or `--max-high-percent` is required. When both are given, exceeding either one fails the gate.
+At least one of `--max-high`, `--max-high-percent` or `--max-kev` is required. When several are given, exceeding any one fails the gate. `--max-kev` on a report without exploitation data is an error, so that missing data never passes.
 
 | Exit code | Meaning |
 |---|---|

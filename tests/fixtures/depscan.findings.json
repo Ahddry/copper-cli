@@ -1,0 +1,17 @@
+{
+    "findings": [
+        {
+            "category": "vulnerability",
+            "rule": "CVE-2025-0001",
+            "title": "CVE-2025-0001 affects pkg:npm/%40types/demo@13.0.5",
+            "severity": "critical",
+            "producer": {"name": "dep-scan", "version": "7.0.0"},
+            "cwes": [285],
+            "components": ["pkg:npm/%40types/demo@13.0.5"],
+            "exploitability": {"axes": {"reach": "not_assessed"}},
+            "fix": {"fixed_versions": ["13.5.9"]},
+            "references": [{"url": "https://example.org/advisory"}]
+        },
+        {"category": "misconfiguration", "rule": "X", "components": ["pkg:npm/a@1"]}
+    ]
+}
