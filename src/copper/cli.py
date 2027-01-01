@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from copper.api_client import ApiClient
-from copper.gate import GateResult, Thresholds, evaluate
+from copper.gate import BREAK_GLASS, GateResult, Thresholds, break_glass_reason, evaluate
 from copper.jsontools import ReportError
 from copper.loader import is_dependency_report, lists_scanned_files, load_any, load_report
 from copper.manifests import mark_direct
@@ -99,6 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-kev", type=int, help="known exploited vulnerabilities allowed (SCA only)"
     )
     gate.add_argument("--enforce", action="store_true", help="exit with 1 when a limit is exceeded")
+    gate.epilog = f"To bypass an exceeded limit, set {BREAK_GLASS} to the reason."
 
     normalize = commands.add_parser(
         "normalize", help="complete a report and write it in the native format"
@@ -189,7 +190,7 @@ def _show(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_gate(result: GateResult, enforce: bool) -> None:
+def _print_gate(result: GateResult, enforce: bool, bypass: str | None) -> None:
     """Explain the decision, one line per limit."""
     print(
         f"Gate: {result.high} High or Critical findings out of {result.total} "
@@ -199,6 +200,11 @@ def _print_gate(result: GateResult, enforce: bool) -> None:
         print(f"  {'PASS' if check.passed else 'FAIL'} {check.detail}")
     if result.passed:
         print("Result: passed.")
+        if bypass:
+            print(f"{BREAK_GLASS} is set but not needed: remove it.")
+    elif enforce and bypass:
+        print("Result: failed, BYPASSED by break-glass.")
+        print(f"Break-glass reason: {bypass}")
     elif enforce:
         print("Result: failed, blocking.")
     else:
@@ -210,10 +216,11 @@ def _gate(args: argparse.Namespace) -> int:
     thresholds = Thresholds(args.max_high, args.max_high_percent, args.min_high, args.max_kev)
     report = load_any(args.report)
     result = evaluate(report, thresholds)
-    _print_gate(result, args.enforce)
+    bypass = break_glass_reason(os.environ)
+    _print_gate(result, args.enforce, bypass)
     for notice in notices(report):
         print(notice, file=sys.stderr)
-    return 1 if args.enforce and not result.passed else 0
+    return 1 if args.enforce and not result.passed and not bypass else 0
 
 
 def _write(path: Path, document: dict[str, object]) -> None:

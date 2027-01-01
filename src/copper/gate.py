@@ -1,11 +1,21 @@
 """Decide whether the findings of a report should stop a pipeline."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from copper.model import Report, Severity
 from copper.sca import ScaReport
 
 _COUNTED = {Severity.CRITICAL, Severity.HIGH}
+# Holds the reason for letting an exceeded limit through.
+BREAK_GLASS = "COPPER_BREAK_GLASS"
+_MAX_REASON = 500
+
+
+def break_glass_reason(environment: Mapping[str, str]) -> str | None:
+    """Reason given to bypass the gate, on one line so that it cannot forge log lines."""
+    text = "".join(c if c.isprintable() else " " for c in environment.get(BREAK_GLASS, ""))
+    return " ".join(text.split())[:_MAX_REASON] or None
 
 
 @dataclass(frozen=True, slots=True)

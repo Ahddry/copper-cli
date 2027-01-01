@@ -100,6 +100,19 @@ At least one of `--max-high`, `--max-high-percent` or `--max-kev` is required. W
 
 A report with scan errors may be incomplete: they are listed as a warning and do not change the result.
 
+### 2.1. Break-glass
+
+To deliver despite an exceeded limit, for instance an urgent fix, set `COPPER_BREAK_GLASS` to the **reason**:
+
+```bash
+COPPER_BREAK_GLASS="Hotfix for the login outage, ticket 123" uv run copper gate report.json --max-high 0 --enforce
+```
+
+The gate still lists the exceeded limits, prints the reason and exits with 0. An empty value does nothing. Only an exceeded limit is bypassed: an unreadable report or invalid options still exit with 2.
+
+- Set it where only maintainers can, never in a file of the repository, and remove it after use.
+- It does not protect against someone who can change the pipeline itself: restrict who can, with code review on the CI files.
+- The trace is the job log. Nothing is recorded by `copper upload`.
 
 
 ## 3. copper normalize
