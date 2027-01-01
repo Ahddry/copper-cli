@@ -1,6 +1,6 @@
 # Suivi des vulnérabilités
 
-`visu upload` enregistre un rapport, via l'API ou directement dans MongoDB, et suit chaque vulnérabilité d'un projet d'un scan à l'autre. Les règles sont dans [tracking.py](../src/visu/tracking.py), sans dépendance à la base, pour que la future API puisse les reprendre.
+`copper upload` enregistre un rapport, via l'API ou directement dans MongoDB, et suit chaque vulnérabilité d'un projet d'un scan à l'autre. Les règles sont dans [tracking.py](../src/copper/tracking.py), sans dépendance à la base, pour que la future API puisse les reprendre.
 
 ## Projet et branche
 
@@ -26,7 +26,7 @@ Pour suivre une seconde branche, créer un second projet. Les qualifications ne 
 
 Un envoi n'écrit jamais les trois derniers champs après la création du document. Une vulnérabilité corrigée puis réapparue repasse à `open` et garde sa qualification.
 
-Tant que l'API n'existe pas, tout reste en `to_qualify`. La qualification n'a aucun effet sur `visu gate`, qui lit le rapport et non la base.
+Tant que l'API n'existe pas, tout reste en `to_qualify`. La qualification n'a aucun effet sur `copper gate`, qui lit le rapport et non la base.
 
 ## Quand une vulnérabilité est-elle corrigée ?
 
@@ -41,7 +41,7 @@ Un fichier supprimé n'est plus analysé : avec `--source`, la commande constate
 ### Limites
 
 - Un rapport **SARIF** ne liste pas les fichiers analysés. La condition 3 se réduit à l'absence d'erreur : le scan est supposé couvrir tout le projet. Un scan partiel envoyé en SARIF ferme à tort des vulnérabilités.
-- Un SARIF ne dit pas non plus quels jeux de règles ont été utilisés : il ne ferme pas les vulnérabilités venant d'un jeu nommé. Pour le résultat de `visu sast`, envoyer le JSON.
+- Un SARIF ne dit pas non plus quels jeux de règles ont été utilisés : il ne ferme pas les vulnérabilités venant d'un jeu nommé. Pour le résultat de `copper sast`, envoyer le JSON.
 - Un fichier renommé donne une vulnérabilité corrigée et une nouvelle.
 - Une vulnérabilité sans fingerprint reste dans le scan mais n'est pas suivie.
 
@@ -120,7 +120,7 @@ En accès MongoDB direct, **rien de cela ne s'applique** : quiconque a l'URI lit
 
 ### Règles que le serveur doit appliquer
 
-Celles de ce document, avec les précisions suivantes. Les [cas de test](api/tracking-cases.json) donnent, pour une suite d'envois à un projet, les compteurs et les statuts attendus : le serveur doit les reproduire, quel que soit son langage. Les tests de `visu` les rejouent.
+Celles de ce document, avec les précisions suivantes. Les [cas de test](api/tracking-cases.json) donnent, pour une suite d'envois à un projet, les compteurs et les statuts attendus : le serveur doit les reproduire, quel que soit son langage. Les tests de `copper` les rejouent.
 
 1. Le fingerprint est celui du rapport, le serveur ne le recalcule pas. Deux résultats de même fingerprint comptent pour un.
 2. La branche est `branch` de la requête, sinon `source.branch` du rapport. Un projet sans branche suivie prend celle du premier rapport qui en indique une.

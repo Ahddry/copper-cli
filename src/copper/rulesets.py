@@ -14,11 +14,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from visu.jsontools import ReportError
-from visu.model import RuleSet
+from copper.jsontools import ReportError
+from copper.model import RuleSet
 
 # Directory name marking our rule files in the identifiers built by the engines.
-CACHE_MARKER = "visu-rules"
+CACHE_MARKER = "copper-rules"
 _MAX_DOWNLOAD = 50 * 1024 * 1024
 _RULES = re.compile(rb"^rules:", re.MULTILINE)
 # Start of each item of a list written without indentation.
@@ -85,7 +85,7 @@ def download(url: str) -> bytes:
     """Fetch a file over HTTPS, with a size limit."""
     if not url.startswith("https://"):
         raise ReportError(f"Refusing to download over an insecure URL: {url}")
-    request = urllib.request.Request(url, headers={"User-Agent": "visu"})  # noqa: S310
+    request = urllib.request.Request(url, headers={"User-Agent": "copper"})  # noqa: S310
     try:
         with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
             data: bytes = response.read(_MAX_DOWNLOAD + 1)

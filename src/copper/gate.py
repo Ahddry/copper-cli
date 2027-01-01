@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from visu.model import Report, Severity
-from visu.sca import ScaReport
+from copper.model import Report, Severity
+from copper.sca import ScaReport
 
 _COUNTED = {Severity.CRITICAL, Severity.HIGH}
 

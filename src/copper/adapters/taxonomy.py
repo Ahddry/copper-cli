@@ -3,8 +3,8 @@
 import re
 from collections.abc import Iterable
 
-from visu.model import OwaspCategory, OwaspOrigin, Weakness
-from visu.referential import OWASP_2025_BY_CWE, OWASP_2025_BY_OLDER, OWASP_LATEST_EDITION
+from copper.model import OwaspCategory, OwaspOrigin, Weakness
+from copper.referential import OWASP_2025_BY_CWE, OWASP_2025_BY_OLDER, OWASP_LATEST_EDITION
 
 # "CWE-79: description", "CWE-79" or "external/cwe/cwe-079".
 _CWE = re.compile(r"CWE[-/](\d+)(?:\s*:\s*(.+))?", re.IGNORECASE)

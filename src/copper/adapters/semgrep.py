@@ -2,9 +2,9 @@
 
 from pathlib import Path, PurePosixPath
 
-from visu.adapters.taxonomy import owasp_categories, owasp_ids, weaknesses
-from visu.fingerprint import assign_fingerprints, read_snippet
-from visu.jsontools import (
+from copper.adapters.taxonomy import owasp_categories, owasp_ids, weaknesses
+from copper.fingerprint import assign_fingerprints, read_snippet
+from copper.jsontools import (
     ReportError,
     as_int,
     as_list,
@@ -13,7 +13,7 @@ from visu.jsontools import (
     optional_str,
     str_tuple,
 )
-from visu.model import (
+from copper.model import (
     Finding,
     Level,
     Location,
@@ -27,8 +27,8 @@ from visu.model import (
     SuppressionKind,
     Tool,
 )
-from visu.redaction import redact_secrets
-from visu.titles import make_title
+from copper.redaction import redact_secrets
+from copper.titles import make_title
 
 # Placeholder written by Semgrep OSS instead of the matched code.
 _HIDDEN = "requires login"

@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field, fields
 from enum import StrEnum
 from uuid import uuid4
 
-from visu.jsontools import (
+from copper.jsontools import (
     ReportError,
     as_int,
     as_list,

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from visu.adapters.semgrep import parse_semgrep
-from visu.jsontools import ReportError, load_json
-from visu.model import (
+from copper.adapters.semgrep import parse_semgrep
+from copper.jsontools import ReportError, load_json
+from copper.model import (
     OwaspOrigin,
     Report,
     Severity,

@@ -11,9 +11,9 @@ from uuid import uuid4
 import bson
 import pytest
 
-from visu import cli
-from visu.cli import main
-from visu.model import (
+from copper import cli
+from copper.cli import main
+from copper.model import (
     Finding,
     Location,
     Report,
@@ -28,9 +28,9 @@ from visu.model import (
     Tool,
     report_to_dict,
 )
-from visu.mongo import MongoStore, finding_from, human_defaults
-from visu.tracking import Status, TrackedFinding, TrackedVulnerability
-from visu.upload import Inventory, Options, Project, ScanRecord, Summary, upload
+from copper.mongo import MongoStore, finding_from, human_defaults
+from copper.tracking import Status, TrackedFinding, TrackedVulnerability
+from copper.upload import Inventory, Options, Project, ScanRecord, Summary, upload
 
 
 class MemoryStore:
@@ -239,7 +239,7 @@ def test_command_without_destination(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Uploading is optional unless required."""
-    monkeypatch.delenv("VISU_MONGODB_URI", raising=False)
+    monkeypatch.delenv("COPPER_MONGODB_URI", raising=False)
     path = tmp_path / "report.json"
     path.write_text(json.dumps(report_to_dict(report(finding("x")))))
     assert main(["upload", str(path)]) == 0
@@ -259,8 +259,8 @@ def test_command_uploads(
         yield store
 
     monkeypatch.setattr(cli, "open_store", opened)
-    monkeypatch.setenv("VISU_MONGODB_URI", "mongodb://example")
-    monkeypatch.setenv("VISU_PROJECT", "app")
+    monkeypatch.setenv("COPPER_MONGODB_URI", "mongodb://example")
+    monkeypatch.setenv("COPPER_PROJECT", "app")
     path = tmp_path / "report.json"
     path.write_text(json.dumps(report_to_dict(report(finding("x")))))
     assert main(["upload", str(path)]) == 0
@@ -277,11 +277,11 @@ def test_unreachable_database_hides_the_password() -> None:
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VISU_TEST_MONGODB_URI"), reason="needs a MongoDB to write to"
+    not os.environ.get("COPPER_TEST_MONGODB_URI"), reason="needs a MongoDB to write to"
 )
 def test_on_a_real_database() -> None:
     """The whole upload on MongoDB, in a database dropped afterwards."""
-    uri, name = os.environ["VISU_TEST_MONGODB_URI"], f"visu_test_{uuid4().hex[:8]}"
+    uri, name = os.environ["COPPER_TEST_MONGODB_URI"], f"copper_test_{uuid4().hex[:8]}"
     store = MongoStore(uri, name)
     try:
         first = report(finding("x"), finding("y"))

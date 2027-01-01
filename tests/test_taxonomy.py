@@ -4,9 +4,9 @@ from collections import Counter
 
 import pytest
 
-from visu.adapters.taxonomy import owasp_categories
-from visu.model import Weakness
-from visu.referential import OWASP_2025_BY_CWE, OWASP_TOP10_2025
+from copper.adapters.taxonomy import owasp_categories
+from copper.model import Weakness
+from copper.referential import OWASP_2025_BY_CWE, OWASP_TOP10_2025
 
 
 def test_mapping_matches_the_counts_published_by_owasp() -> None:

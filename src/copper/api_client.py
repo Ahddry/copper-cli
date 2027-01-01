@@ -9,11 +9,11 @@ from email.message import Message
 from typing import IO
 from urllib.parse import quote, urlsplit
 
-from visu.jsontools import ReportError, as_list, as_object, as_str, optional_str
-from visu.model import Report, report_to_dict
-from visu.sbom import Component
-from visu.sca import ScaReport, sca_to_dict
-from visu.upload import Options, Summary, check_source, file_exists, summary_from
+from copper.jsontools import ReportError, as_list, as_object, as_str, optional_str
+from copper.model import Report, report_to_dict
+from copper.sbom import Component
+from copper.sca import ScaReport, sca_to_dict
+from copper.upload import Options, Summary, check_source, file_exists, summary_from
 
 _MAX_RESPONSE = 10 * 1024 * 1024
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -61,9 +61,9 @@ class ApiClient:
         parts = urlsplit(url)
         local = parts.hostname in _LOCAL_HOSTS
         if parts.scheme != "https" and not (parts.scheme == "http" and local):
-            raise ReportError("VISU_API_URL must use https (http only on localhost)")
+            raise ReportError("COPPER_API_URL must use https (http only on localhost)")
         if not token or not token.isascii() or not token.isprintable():
-            raise ReportError("VISU_API_TOKEN is missing or malformed")
+            raise ReportError("COPPER_API_TOKEN is missing or malformed")
         self._base = f"{url.rstrip('/')}/v1"
         self._token = token
         handlers: list[urllib.request.BaseHandler] = [_NoRedirect()]
@@ -83,7 +83,7 @@ class ApiClient:
             headers={
                 "Accept": "application/json, application/problem+json",
                 "Content-Type": "application/json",
-                "User-Agent": "visu",
+                "User-Agent": "copper",
             },
         )
         # Not forwarded to another host, whatever happens.

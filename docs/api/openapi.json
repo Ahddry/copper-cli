@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "visu tracking API",
+    "title": "Aggregate tracking API",
     "version": "1.0.0",
     "description": "Follows SAST findings and vulnerable dependencies across scans. Tracking rules are in docs/suivi.md, with conformance cases in docs/api/tracking-cases.json. HTTPS only.\n\nAccess is granted project by project. Roles (x-role): 'ci' is an API key limited to one project; 'user' is any authenticated person; 'member' of the project reads, qualifies and comments; 'owner' also manages its members, tracked branch and keys. Whoever creates a project is its owner. A project one has no access to answers 404. The server takes the author of a change from the authentication, never from the body, and records a comment for every change of qualification or severity."
   },
@@ -1577,7 +1577,7 @@
       },
       "Report": {
         "type": "object",
-        "description": "Native visu report, described in docs/datamodel.md.",
+        "description": "Native copper report, described in docs/datamodel.md.",
         "properties": {
           "schema_version": {
             "const": "1.0"
@@ -1609,7 +1609,7 @@
       },
       "ScaReport": {
         "type": "object",
-        "description": "Native visu dependency report, described in docs/datamodel.md.",
+        "description": "Native copper dependency report, described in docs/datamodel.md.",
         "properties": {
           "schema_version": {
             "const": "1.0"

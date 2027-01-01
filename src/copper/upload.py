@@ -9,12 +9,12 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
-from visu.adapters.sarif import NO_LOCATION
-from visu.jsontools import ReportError, as_int, as_object, optional_str
-from visu.model import Report
-from visu.sbom import Component
-from visu.sca import ScaReport
-from visu.tracking import (
+from copper.adapters.sarif import NO_LOCATION
+from copper.jsontools import ReportError, as_int, as_object, optional_str
+from copper.model import Report
+from copper.sbom import Component
+from copper.sca import ScaReport
+from copper.tracking import (
     Outcome,
     ScanRef,
     TrackedFinding,

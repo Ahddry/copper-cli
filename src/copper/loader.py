@@ -2,13 +2,13 @@
 
 from pathlib import Path
 
-from visu.adapters.depscan import parse_depscan
-from visu.adapters.grype import parse_grype
-from visu.adapters.sarif import parse_sarif
-from visu.adapters.semgrep import parse_semgrep
-from visu.jsontools import ReportError, as_object, load_json
-from visu.model import Report, report_from_dict
-from visu.sca import ScaReport, sca_from_dict
+from copper.adapters.depscan import parse_depscan
+from copper.adapters.grype import parse_grype
+from copper.adapters.sarif import parse_sarif
+from copper.adapters.semgrep import parse_semgrep
+from copper.jsontools import ReportError, as_object, load_json
+from copper.model import Report, report_from_dict
+from copper.sca import ScaReport, sca_from_dict
 
 
 def load_any(path: Path) -> Report | ScaReport:
@@ -34,7 +34,7 @@ def load_report(path: Path, source_root: Path | None = None) -> Report:
         return parse_sarif(data, source_root)
     if "results" in data:
         return parse_semgrep(data, source_root)
-    raise ReportError(f"{path}: not a Semgrep, SARIF or visu report")
+    raise ReportError(f"{path}: not a Semgrep, SARIF or copper report")
 
 
 def lists_scanned_files(path: Path) -> bool:

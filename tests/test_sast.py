@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from visu import rulesets
-from visu.cli import main
-from visu.jsontools import ReportError
-from visu.loader import load_report
-from visu.rulesets import PinnedRules, fetch_rules
-from visu.sast_scan import Engine, build_command, clean_url
+from copper import rulesets
+from copper.cli import main
+from copper.jsontools import ReportError
+from copper.loader import load_report
+from copper.rulesets import PinnedRules, fetch_rules
+from copper.sast_scan import Engine, build_command, clean_url
 
 RULE = b"rules:\n  - id: demo\n"
 

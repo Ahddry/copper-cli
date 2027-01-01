@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from visu.model import Finding, Location
+from copper.model import Finding, Location
 
 ALGORITHM = "v1"
 

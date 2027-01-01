@@ -1,8 +1,8 @@
 # Modèle de données des rapports SAST
 
-Format JSON natif de `visu`, version `1.0`. Il est indépendant du scanner : les rapports Semgrep, Opengrep et SARIF sont convertis vers lui. Le code fait foi ([model.py](../src/visu/model.py)) et un exemple commenté est disponible dans [datamodel-example.jsonc](datamodel-example.jsonc), vérifié par les tests.
+Format JSON natif de `copper`, version `1.0`. Il est indépendant du scanner : les rapports Semgrep, Opengrep et SARIF sont convertis vers lui. Le code fait foi ([model.py](../src/copper/model.py)) et un exemple commenté est disponible dans [datamodel-example.jsonc](datamodel-example.jsonc), vérifié par les tests.
 
-Un rapport est complet à lui seul : il peut être conservé, relu par `visu show` et `visu gate`, ou envoyé à une base.
+Un rapport est complet à lui seul : il peut être conservé, relu par `copper show` et `copper gate`, ou envoyé à une base.
 
 ## Hiérarchie
 
@@ -111,7 +111,7 @@ Un audit manuel ou assisté (par exemple par un agent) produit le même format. 
 
 ### Champs obligatoires
 
-Pour qu'un rapport soit accepté par `visu` :
+Pour qu'un rapport soit accepté par `copper` :
 
 - à la racine : `schema_version` (`"1.0"`), `report_id`, `scan.tool.name`, `findings` ;
 - par vulnérabilité : `rule.id`, `title`, `severity`, `message`, `location.path`, `location.start_line` (0 s'il n'y a pas de ligne) ;
@@ -122,12 +122,12 @@ Les autres champs peuvent être omis. Une clé inconnue est refusée, pour qu'un
 ### Finaliser un rapport d'audit
 
 ```bash
-uv run visu normalize rapport.json --source <code audité> -o rapport.json
+uv run copper normalize rapport.json --source <code audité> -o rapport.json
 ```
 
 La commande calcule les fingerprints à partir des sources, ajoute les catégories OWASP 2025 manquantes et masque les secrets. Les sources doivent être dans l'état audité. Une même faille trouvée par un scanner et par un audit a deux fingerprints, leurs identifiants de règle étant différents.
 
-Vérification : `uv run visu show <rapport.json>` refuse un rapport mal formé en indiquant le champ fautif.
+Vérification : `uv run copper show <rapport.json>` refuse un rapport mal formé en indiquant le champ fautif.
 
 ## Ce qui n'est pas dans un rapport
 
@@ -137,10 +137,10 @@ Vérification : `uv run visu show <rapport.json>` refuse un rapport mal formé e
 | SBOM et vulnérabilités de dépendances | Modèle distinct |
 | Compteurs par sévérité, OWASP, etc. | Recalculés à la lecture |
 
-## Champs remplis par `visu sast`
+## Champs remplis par `copper sast`
 
-`scan.duration_seconds`, `scan.rule_sets`, `source` et `rule.rule_set` ne sont remplis que par `visu sast`. `scan.started_at` l'est aussi quand le rapport d'origine porte une date. `source` reste vide hors d'un dépôt Git, et l'URL du dépôt est enregistrée sans identifiants.
+`scan.duration_seconds`, `scan.rule_sets`, `source` et `rule.rule_set` ne sont remplis que par `copper sast`. `scan.started_at` l'est aussi quand le rapport d'origine porte une date. `source` reste vide hors d'un dépôt Git, et l'URL du dépôt est enregistrée sans identifiants.
 
 ## Export SARIF
 
-`visu sast -F sarif` produit du SARIF 2.1.0 destiné à d'autres outils. Le JSON natif reste le format complet : les jeux de règles, la version du code, les chemins analysés et les recommandations ne sont pas exportés. Le fingerprint est conservé dans `partialFingerprints["visu/v1"]` et repris à la relecture quand les sources ne sont pas fournies.
+`copper sast -F sarif` produit du SARIF 2.1.0 destiné à d'autres outils. Le JSON natif reste le format complet : les jeux de règles, la version du code, les chemins analysés et les recommandations ne sont pas exportés. Le fingerprint est conservé dans `partialFingerprints["copper/v1"]` et repris à la relecture quand les sources ne sont pas fournies.

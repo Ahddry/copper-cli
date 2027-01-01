@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from visu.adapters.semgrep import parse_semgrep
-from visu.redaction import REDACTED
+from copper.adapters.semgrep import parse_semgrep
+from copper.redaction import REDACTED
 
 SECRET = "hunter2-very-secret"  # noqa: S105
 

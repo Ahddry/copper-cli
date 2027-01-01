@@ -2,7 +2,7 @@
 
 import pytest
 
-from visu.titles import make_title
+from copper.titles import make_title
 
 
 @pytest.mark.parametrize(

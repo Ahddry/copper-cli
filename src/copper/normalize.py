@@ -3,11 +3,11 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from visu.adapters.taxonomy import owasp_categories
-from visu.fingerprint import assign_fingerprints, read_snippet
-from visu.model import Finding, Report
-from visu.redaction import REDACTED, redact_secrets
-from visu.referential import OWASP_LATEST_EDITION
+from copper.adapters.taxonomy import owasp_categories
+from copper.fingerprint import assign_fingerprints, read_snippet
+from copper.model import Finding, Report
+from copper.redaction import REDACTED, redact_secrets
+from copper.referential import OWASP_LATEST_EDITION
 
 
 @dataclass(frozen=True, slots=True)

@@ -11,20 +11,20 @@ from pathlib import Path
 import pytest
 from test_upload import MemoryStore
 
-from visu.api_client import ApiClient
-from visu.cli import main
-from visu.jsontools import as_list, as_object, as_str, str_tuple
-from visu.model import Severity, report_from_dict
-from visu.sbom import Component
-from visu.sca import sca_from_dict
-from visu.tracking import (
+from copper.api_client import ApiClient
+from copper.cli import main
+from copper.jsontools import as_list, as_object, as_str, str_tuple
+from copper.model import Severity, report_from_dict
+from copper.sbom import Component
+from copper.sca import sca_from_dict
+from copper.tracking import (
     EventKind,
     Qualification,
     Status,
     TrackedFinding,
     TrackedVulnerability,
 )
-from visu.upload import (
+from copper.upload import (
     Options,
     Summary,
     file_exists,
@@ -150,9 +150,9 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     server = HTTPServer(("127.0.0.1", 0), FakeApi)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setenv("VISU_API_URL", url)
-    monkeypatch.setenv("VISU_API_TOKEN", "key-123")
-    monkeypatch.delenv("VISU_MONGODB_URI", raising=False)
+    monkeypatch.setenv("COPPER_API_URL", url)
+    monkeypatch.setenv("COPPER_API_TOKEN", "key-123")
+    monkeypatch.delenv("COPPER_MONGODB_URI", raising=False)
     yield url
     server.shutdown()
     server.server_close()
@@ -235,7 +235,7 @@ def test_two_destinations_are_refused(
     api: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The destination is never guessed."""
-    monkeypatch.setenv("VISU_MONGODB_URI", "mongodb://example")
+    monkeypatch.setenv("COPPER_MONGODB_URI", "mongodb://example")
     assert main(["upload", report_file(tmp_path), "--project", "app"]) == 2
     assert not FakeApi.seen
 
@@ -259,7 +259,7 @@ def test_project_names() -> None:
 def test_client_refuses_clear_text_and_missing_key() -> None:
     """The key only travels over HTTPS."""
     for url, key in (("http://example.org", "k"), ("https://example.org", "")):
-        with pytest.raises(ValueError, match="VISU_API"):
+        with pytest.raises(ValueError, match="COPPER_API"):
             ApiClient(url, key)
 
 

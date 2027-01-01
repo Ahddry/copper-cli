@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from visu.cli import main
-from visu.model import (
+from copper.cli import main
+from copper.model import (
     Finding,
     Location,
     OwaspCategory,
@@ -18,8 +18,8 @@ from visu.model import (
     Tool,
     Weakness,
 )
-from visu.render import Format, render
-from visu.summary import Detail, Section, detail_section, severity_section
+from copper.render import Format, render
+from copper.summary import Detail, Section, detail_section, severity_section
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
