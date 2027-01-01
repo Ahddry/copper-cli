@@ -21,6 +21,12 @@ from copper.model import (
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def no_break_glass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start without any bypass."""
+    monkeypatch.delenv("COPPER_BREAK_GLASS", raising=False)
+
+
 def report(*severities: Severity, suppressed: int = 0) -> Report:
     """Make a report with the given severities, plus suppressed High findings."""
     location = Location("a.py", 1)
@@ -85,6 +91,44 @@ def test_reports_without_high_findings_pass(severities: tuple[Severity, ...]) ->
 def test_exit_codes(options: list[str], code: int) -> None:
     """The sample Semgrep report has one High finding."""
     assert main(["gate", str(FIXTURES / "semgrep.json"), *options]) == code
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [("hotfix for incident 12", 0), ("", 1), ("  \n\t ", 1)],
+)
+def test_break_glass_needs_a_reason(
+    value: str,
+    code: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A reason lets an exceeded limit through, and stays in the log."""
+    monkeypatch.setenv("COPPER_BREAK_GLASS", value)
+    command = ["gate", str(FIXTURES / "semgrep.json"), "--max-high", "0", "--enforce"]
+    assert main(command) == code
+    out = capsys.readouterr().out
+    assert "FAIL max-high" in out
+    assert ("Break-glass reason: hotfix for incident 12" in out) is (code == 0)
+
+
+def test_break_glass_reason_stays_on_one_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A reason cannot start a line of its own, such as a CI log command."""
+    monkeypatch.setenv("COPPER_BREAK_GLASS", "urgent\n::error::forged\r\x1b[2J")
+    main(["gate", str(FIXTURES / "semgrep.json"), "--max-high", "0", "--enforce"])
+    out = capsys.readouterr().out
+    assert "Break-glass reason: urgent ::error::forged [2J\n" in out
+    assert "\x1b" not in out
+
+
+def test_break_glass_does_not_hide_a_broken_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only an exceeded limit is bypassed, not a missing report."""
+    monkeypatch.setenv("COPPER_BREAK_GLASS", "hotfix")
+    assert main(["gate", str(tmp_path / "none.json"), "--max-high", "0", "--enforce"]) == 2
 
 
 def test_unreadable_report_is_not_a_pass(tmp_path: Path) -> None:
