@@ -4,12 +4,13 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
-from visu.loader import load_report
+from visu.loader import lists_scanned_files, load_report
 from visu.model import report_to_dict
 from visu.normalize import normalise_report
 from visu.render import Format, render
@@ -17,6 +18,7 @@ from visu.rulesets import CHOICES, DEFAULT
 from visu.sarif_export import report_to_sarif
 from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
+from visu.upload import Options, Store, Summary, upload
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -78,6 +80,22 @@ def build_parser() -> argparse.ArgumentParser:
     scanning.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
     scanning.add_argument("-o", "--output", type=Path, help="default: visu-report.<format>")
     scanning.add_argument("-q", "--quiet", action="store_true", help="print nothing on success")
+
+    uploading = commands.add_parser(
+        "upload",
+        help="record a report in the tracking database",
+        description="The destination is read from VISU_MONGODB_URI (and VISU_MONGODB_DATABASE).",
+    )
+    uploading.add_argument("report", type=Path)
+    uploading.add_argument("--project", help="default: $VISU_PROJECT")
+    uploading.add_argument("--source", type=Path, help="scanned directory, to detect deletions")
+    uploading.add_argument("--branch", help="override the branch written in the report")
+    uploading.add_argument(
+        "--track-branch", action="store_true", help="make this branch the tracked one"
+    )
+    uploading.add_argument(
+        "--require", action="store_true", help="fail when no destination is configured"
+    )
     return parser
 
 
@@ -161,11 +179,69 @@ def _normalize(args: argparse.Namespace) -> int:
     return 0
 
 
+@contextmanager
+def open_store(uri: str, database: str | None) -> Iterator[Store]:
+    """Connect to MongoDB. Its driver is an optional dependency."""
+    try:
+        from visu.mongo import DEFAULT_DATABASE, MongoStore
+    except ImportError as error:
+        raise ReportError("MongoDB support is missing: install 'visu[mongodb]'") from error
+    store = MongoStore(uri, database or DEFAULT_DATABASE)
+    try:
+        yield store
+    finally:
+        store.close()
+
+
+def _print_upload(summary: Summary, project: str, added: bool) -> None:
+    """Explain what an upload did."""
+    if not added:
+        print(f"Report already uploaded to '{project}': nothing changed.")
+    counts = (
+        f"{summary.new} new, {summary.reopened} reopened, {summary.still_open} still open, "
+        f"{summary.fixed} {'fixed' if summary.tracked else 'absent'}"
+    )
+    if summary.tracked:
+        print(f"Project '{project}': {counts}.")
+    else:
+        why = "not the tracked branch" if summary.reason == "branch" else "older than the last scan"
+        print(f"Project '{project}': recorded without changing findings ({why}).")
+        print(f"Compared with the tracked state: {counts}.")
+    if summary.untracked:
+        print(f"{summary.untracked} findings without fingerprint are not followed.")
+
+
+def _upload(args: argparse.Namespace) -> int:
+    """Send a report to the tracking database, when one is configured."""
+    uri = os.environ.get("VISU_MONGODB_URI")
+    if not uri:
+        if args.require:
+            raise ReportError("No destination: set VISU_MONGODB_URI")
+        print("No destination configured (VISU_MONGODB_URI): nothing uploaded.")
+        return 0
+    project = args.project or os.environ.get("VISU_PROJECT")
+    if not project:
+        raise ReportError("No project: use --project or set VISU_PROJECT")
+    options = Options(
+        project=project,
+        branch=args.branch,
+        track_branch=args.track_branch,
+        source=args.source,
+        files_listed=lists_scanned_files(args.report),
+    )
+    report = load_report(args.report, args.source)
+    with open_store(uri, os.environ.get("VISU_MONGODB_DATABASE")) as store:
+        summary, added = upload(store, report, options)
+    _print_upload(summary, project, added)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run a command. Exit codes: 0 success, 1 blocked by the gate, 2 unusable input."""
     args = build_parser().parse_args(argv)
     try:
         commands = {"show": _show, "gate": _gate, "normalize": _normalize, "scan": _scan}
+        commands["upload"] = _upload
         return commands[args.command](args)
     except (ValueError, OSError) as error:
         print(f"visu: {error}", file=sys.stderr)

@@ -18,3 +18,8 @@ def load_report(path: Path, source_root: Path | None = None) -> Report:
     if "results" in data:
         return parse_semgrep(data, source_root)
     raise ReportError(f"{path}: not a Semgrep, SARIF or visu report")
+
+
+def lists_scanned_files(path: Path) -> bool:
+    """Tell whether a report lists every analysed file. SARIF only names files with findings."""
+    return "runs" not in as_object(load_json(path), str(path))

@@ -133,7 +133,7 @@ Vérification : `uv run visu show <rapport.json>` refuse un rapport mal formé e
 
 | Élément | Où |
 |---|---|
-| Statut, commentaires, première et dernière détection | Base de suivi |
+| Statut, commentaires, première et dernière détection | [Base de suivi](suivi.md) |
 | SBOM et vulnérabilités de dépendances | Modèle distinct |
 | Compteurs par sévérité, OWASP, etc. | Recalculés à la lecture |
 
