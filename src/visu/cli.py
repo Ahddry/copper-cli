@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
+from visu.api_client import ApiClient
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
 from visu.loader import lists_scanned_files, load_report
@@ -18,7 +19,7 @@ from visu.rulesets import CHOICES, DEFAULT
 from visu.sarif_export import report_to_sarif
 from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
-from visu.upload import Options, Store, Summary, upload
+from visu.upload import Options, Store, Summary, project_name, upload
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -84,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     uploading = commands.add_parser(
         "upload",
         help="record a report in the tracking database",
-        description="The destination is read from VISU_MONGODB_URI (and VISU_MONGODB_DATABASE).",
+        description="Destination: VISU_API_URL and VISU_API_TOKEN, or VISU_MONGODB_URI.",
     )
     uploading.add_argument("report", type=Path)
     uploading.add_argument("--project", help="default: $VISU_PROJECT")
@@ -212,16 +213,20 @@ def _print_upload(summary: Summary, project: str, added: bool) -> None:
 
 
 def _upload(args: argparse.Namespace) -> int:
-    """Send a report to the tracking database, when one is configured."""
+    """Send a report to the API or to the database, whichever is configured."""
+    url = os.environ.get("VISU_API_URL")
     uri = os.environ.get("VISU_MONGODB_URI")
-    if not uri:
+    if url and uri:
+        raise ReportError("Two destinations: set VISU_API_URL or VISU_MONGODB_URI, not both")
+    if not url and not uri:
         if args.require:
-            raise ReportError("No destination: set VISU_MONGODB_URI")
-        print("No destination configured (VISU_MONGODB_URI): nothing uploaded.")
+            raise ReportError("No destination: set VISU_API_URL or VISU_MONGODB_URI")
+        print("No destination configured (VISU_API_URL, VISU_MONGODB_URI): nothing uploaded.")
         return 0
     project = args.project or os.environ.get("VISU_PROJECT")
     if not project:
         raise ReportError("No project: use --project or set VISU_PROJECT")
+    project = project_name(project)
     options = Options(
         project=project,
         branch=args.branch,
@@ -230,8 +235,12 @@ def _upload(args: argparse.Namespace) -> int:
         files_listed=lists_scanned_files(args.report),
     )
     report = load_report(args.report, args.source)
-    with open_store(uri, os.environ.get("VISU_MONGODB_DATABASE")) as store:
-        summary, added = upload(store, report, options)
+    if url:
+        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+        summary, added = client.upload(report, options)
+    else:
+        with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+            summary, added = upload(store, report, options)
     _print_upload(summary, project, added)
     return 0
 

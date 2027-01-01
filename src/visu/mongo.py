@@ -22,7 +22,7 @@ from visu.tracking import (
     Status,
     TrackedFinding,
 )
-from visu.upload import Project, ScanRecord, Summary
+from visu.upload import Project, ScanRecord, Summary, summary_from
 
 DEFAULT_DATABASE = "visu"
 # A lock left by a killed job expires after this delay.
@@ -151,16 +151,7 @@ class MongoStore:
             document = self._scans.find_one({"project": project, "report_id": report_id})
         if document is None:
             return None
-        data = as_object(document.get("summary"), "summary")
-        return Summary(
-            data.get("tracked") is True,
-            as_int(data.get("new"), "new"),
-            as_int(data.get("reopened"), "reopened"),
-            as_int(data.get("still_open"), "still_open"),
-            as_int(data.get("fixed"), "fixed"),
-            as_int(data.get("untracked"), "untracked"),
-            optional_str(data.get("reason")),
-        )
+        return summary_from(document.get("summary"))
 
     def findings(self, project: str) -> dict[str, TrackedFinding]:
         """Followed findings by fingerprint."""

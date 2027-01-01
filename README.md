@@ -156,9 +156,9 @@ If Opengrep fails on a new invalid rule, its message names it: add it to `remove
 
 ## 5. visu upload
 
-Records a report in a MongoDB tracking database and follows each finding of a project from one scan to the next: new, still open, fixed, reopened. It accepts the same formats as `visu show` and replaces the former `sast-parser` script. The rules are described in [docs/suivi.md](docs/suivi.md) (in French).
+Records a report through a tracking API or directly in MongoDB, and follows each finding of a project from one scan to the next: new, still open, fixed, reopened. It accepts the same formats as `visu show` and replaces the former `sast-parser` script. The rules are described in [docs/suivi.md](docs/suivi.md) (in French).
 
-MongoDB support is an optional extra: `uv sync --extra mongodb` in this repository, or `visu[mongodb]` when installing the package.
+Direct MongoDB access is an optional extra: `uv sync --extra mongodb` in this repository, or `visu[mongodb]` when installing the package.
 
 ```bash
 export VISU_MONGODB_URI="mongodb://localhost:27017"
@@ -168,13 +168,22 @@ uv run visu upload report.json --project my-app --source path/to/project
 
 | Option | Effect |
 |---|---|
-| `--project` | Project name, or `VISU_PROJECT`. Created on first upload |
+| `--project` | Project name, or `VISU_PROJECT`: letters (French accents allowed), digits, `.`, `_`, `-` |
 | `--source` | Root of the scanned code: closes the findings of deleted files |
 | `--branch` | Branch of the scan, when the report does not name it or names it wrongly |
 | `--track-branch` | Makes this branch the tracked one |
 | `--require` | Fails when no destination is configured |
 
-The destination comes from the environment only, so that credentials never show in process lists or pipeline logs: `VISU_MONGODB_URI` and optionally `VISU_MONGODB_DATABASE` (`visu` by default). Without it nothing is uploaded and the command exits with 0. It exits with 2 when the upload fails. Uploading the same report twice changes nothing.
+The destination comes from the environment only, so that credentials never show in process lists or pipeline logs. Set one of the two:
+
+| Destination | Variables |
+|---|---|
+| Tracking API, preferred | `VISU_API_URL`, `VISU_API_TOKEN` (project API key) |
+| MongoDB, for local or cluster use | `VISU_MONGODB_URI`, optionally `VISU_MONGODB_DATABASE` (`visu` by default) |
+
+Without any, nothing is uploaded and the command exits with 0. It exits with 2 when the upload fails or when both are set. Uploading the same report twice changes nothing.
+
+The API is not written yet: [docs/api/openapi.json](docs/api/openapi.json) is its contract. The client requires HTTPS (HTTP on `localhost` only) and does not follow redirects. With the API, a project must exist before the first upload and `--track-branch` is refused: both are managed in the web application. With MongoDB, the project is created on first upload.
 
 A project follows **one branch**, the first one uploaded. Scans of other branches are stored and compared, without changing the findings. Use a second project to follow a second branch.
 

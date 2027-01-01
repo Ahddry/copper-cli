@@ -1,16 +1,33 @@
 """Record a scan in a tracking store and update the findings of its project."""
 
+import re
+import unicodedata
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from visu.adapters.sarif import NO_LOCATION
-from visu.jsontools import ReportError
+from visu.jsontools import ReportError, as_int, as_object, optional_str
 from visu.model import Report
 from visu.tracking import Outcome, ScanRef, TrackedFinding, update
+
+# Same rule as in the API contract.
+_LETTERS = "A-Za-z0-9ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸÆŒàâäçéèêëîïôöùûüÿæœ"
+_PROJECT_NAME = re.compile(rf"[{_LETTERS}][{_LETTERS}._-]{{0,99}}")
+
+
+def project_name(text: str) -> str:
+    """Check a project name, in the Unicode form that makes two identical names equal."""
+    name = unicodedata.normalize("NFC", text)
+    if not _PROJECT_NAME.fullmatch(name):
+        raise ReportError(
+            f"Invalid project name {text!r}: letters (French accents allowed), digits, "
+            "'.', '_' and '-', 100 characters at most, starting with a letter or a digit"
+        )
+    return name
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +52,20 @@ class Summary:
     untracked: int
     # Why the findings were left unchanged: "branch" or "older".
     reason: str | None = None
+
+
+def summary_from(value: object) -> Summary:
+    """Rebuild a summary from a stored or received document."""
+    data = as_object(value, "summary")
+    return Summary(
+        data.get("tracked") is True,
+        as_int(data.get("new"), "summary.new"),
+        as_int(data.get("reopened"), "summary.reopened"),
+        as_int(data.get("still_open"), "summary.still_open"),
+        as_int(data.get("fixed"), "summary.fixed"),
+        as_int(data.get("untracked"), "summary.untracked"),
+        optional_str(data.get("reason")),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +119,8 @@ class Options:
     source: Path | None = None
     # False when the format of the report does not list the analysed files.
     files_listed: bool = True
+    # Deleted files, as told by a client that has the sources when the store does not.
+    missing_paths: frozenset[str] = frozenset()
 
 
 def _moment(text: str) -> datetime:
@@ -98,7 +131,7 @@ def _moment(text: str) -> datetime:
         raise ReportError(f"Invalid scan date: {text!r}") from error
 
 
-def _check_source(source: Path, report: Report) -> None:
+def check_source(source: Path, report: Report) -> None:
     """Refuse a wrong directory, which would make every file look deleted."""
     if not source.is_dir():
         raise ReportError(f"--source is not a directory: {source}")
@@ -107,9 +140,25 @@ def _check_source(source: Path, report: Report) -> None:
         raise ReportError(f"--source holds none of the scanned files: {source}")
 
 
-def _exists(root: Path, path: str) -> bool:
-    """Tell whether the file of a finding is still there. A finding without file never goes."""
-    return path == NO_LOCATION or (root / path).exists()
+def file_exists(root: Path, path: str) -> bool:
+    """Tell whether the file of a finding is still there.
+
+    A finding without file never goes. A path leaving the sources is not looked up: it may
+    come from a server, which must not learn what else is on the machine.
+    """
+    if path == NO_LOCATION:
+        return True
+    relative = PurePosixPath(path)
+    if relative.is_absolute() or ".." in relative.parts:
+        return True
+    return (root / relative).exists()
+
+
+def _still_there(options: Options, path: str) -> bool:
+    """Combine the two ways of knowing that a file was deleted."""
+    if path in options.missing_paths and path != NO_LOCATION:
+        return False
+    return options.source is None or file_exists(options.source, path)
 
 
 def upload(store: Store, report: Report, options: Options) -> tuple[Summary, bool]:
@@ -118,7 +167,7 @@ def upload(store: Store, report: Report, options: Options) -> tuple[Summary, boo
     Only a scan of the tracked branch, newer than the previous one, changes the findings.
     """
     if options.source is not None:
-        _check_source(options.source, report)
+        check_source(options.source, report)
     branch = options.branch or (report.source.branch if report.source else None)
     if options.track_branch and branch is None:
         raise ReportError("--track-branch needs a branch: use --branch")
@@ -137,13 +186,12 @@ def upload(store: Store, report: Report, options: Options) -> tuple[Summary, boo
         elif project.last_tracked_at and _moment(at) < _moment(project.last_tracked_at):
             reason = "older"
 
-        root = options.source
         outcome: Outcome = update(
             store.findings(project.name),
             report,
             ScanRef(report.report_id, at),
             files_listed=options.files_listed,
-            exists=None if root is None else lambda path: _exists(root, path),
+            exists=lambda path: _still_there(options, path),
         )
         summary = Summary(
             reason is None,

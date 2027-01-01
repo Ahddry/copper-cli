@@ -1,8 +1,10 @@
 # Suivi des vulnérabilités
 
-`visu upload` enregistre un rapport dans MongoDB et suit chaque vulnérabilité d'un projet d'un scan à l'autre. Les règles sont dans [tracking.py](../src/visu/tracking.py), sans dépendance à la base, pour que la future API puisse les reprendre.
+`visu upload` enregistre un rapport, via l'API ou directement dans MongoDB, et suit chaque vulnérabilité d'un projet d'un scan à l'autre. Les règles sont dans [tracking.py](../src/visu/tracking.py), sans dépendance à la base, pour que la future API puisse les reprendre.
 
 ## Projet et branche
+
+Un nom de projet contient des lettres (accents français compris), des chiffres, `.`, `_` et `-`, commence par une lettre ou un chiffre et fait 100 caractères au plus. Il est normalisé en Unicode NFC.
 
 Un projet suit une seule branche d'un code. C'est celle du premier rapport envoyé qui en indique une, modifiable avec `--track-branch`.
 
@@ -18,7 +20,7 @@ Pour suivre une seconde branche, créer un second projet. Les qualifications ne 
 | Champ | Valeurs | Écrit par |
 |---|---|---|
 | `status` | `open`, `fixed` | Les envois de scans |
-| `qualification` | `to_qualify`, `to_remediate`, `false_positive`, `accepted_risk` | Les personnes, via la future API |
+| `qualification` | `to_qualify`, `to_remediate`, `false_positive`, `accepted_risk` | Les personnes, via l'API |
 | `severity_override` | `null` ou une sévérité | Idem |
 | `comments` | Liste | Idem |
 
@@ -56,3 +58,43 @@ Un fichier supprimé n'est plus analysé : avec `--source`, la commande constate
 Les envois d'un même projet sont sérialisés par un verrou posé sur son document, sans replica set ni transaction. Un verrou abandonné expire après 5 minutes. Un envoi interrompu se relance tel quel ; ses compteurs peuvent alors compter en « toujours ouvertes » les vulnérabilités déjà écrites.
 
 Un rapport dépassant la limite de 16 Mo par document de MongoDB est refusé.
+
+## API
+
+Le contrat est [api/openapi.json](api/openapi.json) (OpenAPI 3.1). L'API elle-même n'est pas écrite.
+
+### Authentification
+
+| Appelant | Moyen |
+|---|---|
+| CI | Clé API d'un projet, affichée une seule fois. Le serveur n'en stocke que l'empreinte ; elle expire (date obligatoire) et se révoque |
+| Personne | Jeton d'accès OpenID Connect (code d'autorisation avec PKCE) |
+
+### Accès
+
+Les droits sont donnés projet par projet. La personne qui crée un projet en est **propriétaire** et la seule à y accéder, jusqu'à ce qu'elle en invite d'autres.
+
+| Rôle sur le projet | Droits |
+|---|---|
+| Clé de CI | Envoyer un scan, lire les chemins ouverts |
+| Membre | Lire, qualifier, commenter |
+| Propriétaire | En plus : membres et leur rôle, branche suivie, clés |
+
+Un projet auquel on n'a pas accès répond `404`, pour ne pas révéler son existence. Il peut y avoir plusieurs propriétaires, et le dernier ne peut pas être retiré. L'auteur d'un changement vient de l'authentification, jamais du corps de la requête.
+
+Ce modèle est un point de départ. Restent à définir : le fournisseur d'identité, et qui reprend un projet dont le seul propriétaire est parti. Plus tard, les jetons OIDC de GitHub Actions ou GitLab CI pourront remplacer la clé stockée en CI, sans changer le client.
+
+En accès MongoDB direct, **rien de cela ne s'applique** : quiconque a l'URI lit et écrit tous les projets.
+
+### Règles que le serveur doit appliquer
+
+Celles de ce document, avec les précisions suivantes. Les [cas de test](api/tracking-cases.json) donnent, pour une suite d'envois à un projet, les compteurs et les statuts attendus : le serveur doit les reproduire, quel que soit son langage. Les tests de `visu` les rejouent.
+
+1. Le fingerprint est celui du rapport, le serveur ne le recalcule pas. Deux résultats de même fingerprint comptent pour un.
+2. La branche est `branch` de la requête, sinon `source.branch` du rapport. Un projet sans branche suivie prend celle du premier rapport qui en indique une.
+3. La date d'un scan est `scan.started_at`, sinon la date de réception.
+4. Un fichier de `missing_paths` est supprimé : ses vulnérabilités se ferment si l'outil et le jeu de règles correspondent. La valeur `(no location)` ne désigne jamais un fichier.
+5. Quand `files_listed` est faux, la condition sur les fichiers analysés ne s'applique pas.
+6. Un `report_id` déjà reçu ne change rien : réponse `200` avec le résumé d'origine.
+7. Pour un scan non pris en compte, le résumé décrit ce qu'il aurait changé.
+8. Les envois d'un même projet sont traités l'un après l'autre.
