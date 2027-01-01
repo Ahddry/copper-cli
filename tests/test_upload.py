@@ -29,8 +29,8 @@ from visu.model import (
     report_to_dict,
 )
 from visu.mongo import MongoStore, finding_from, human_defaults
-from visu.tracking import Status, TrackedFinding
-from visu.upload import Options, Project, ScanRecord, Summary, upload
+from visu.tracking import Status, TrackedFinding, TrackedVulnerability
+from visu.upload import Inventory, Options, Project, ScanRecord, Summary, upload
 
 
 class MemoryStore:
@@ -41,6 +41,8 @@ class MemoryStore:
         self.projects: dict[str, Project] = {}
         self.scans: dict[tuple[str, str], ScanRecord] = {}
         self.tracked: dict[str, dict[str, TrackedFinding]] = {}
+        self.vulnerable: dict[str, dict[str, TrackedVulnerability]] = {}
+        self.inventories: dict[str, Inventory] = {}
 
     @contextmanager
     def lock(self, project: str) -> Iterator[Project]:
@@ -59,6 +61,21 @@ class MemoryStore:
     def save_findings(self, project: str, findings: Iterable[TrackedFinding]) -> None:
         """Keep findings by fingerprint."""
         self.tracked.setdefault(project, {}).update({f.fingerprint: f for f in findings})
+
+    def vulnerabilities(self, project: str) -> dict[str, TrackedVulnerability]:
+        """Followed dependency vulnerabilities."""
+        return dict(self.vulnerable.get(project, {}))
+
+    def save_vulnerabilities(
+        self, project: str, vulnerabilities: Iterable[TrackedVulnerability]
+    ) -> None:
+        """Keep vulnerabilities by fingerprint."""
+        items = {v.fingerprint: v for v in vulnerabilities}
+        self.vulnerable.setdefault(project, {}).update(items)
+
+    def save_inventory(self, project: str, inventory: Inventory) -> None:
+        """Keep the latest inventory."""
+        self.inventories[project] = inventory
 
     def save_project(self, project: Project) -> None:
         """Keep the project."""

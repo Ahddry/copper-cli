@@ -12,7 +12,16 @@ from typing import Protocol
 from visu.adapters.sarif import NO_LOCATION
 from visu.jsontools import ReportError, as_int, as_object, optional_str
 from visu.model import Report
-from visu.tracking import Outcome, ScanRef, TrackedFinding, update
+from visu.sbom import Component
+from visu.sca import ScaReport
+from visu.tracking import (
+    Outcome,
+    ScanRef,
+    TrackedFinding,
+    TrackedVulnerability,
+    update,
+    update_vulnerabilities,
+)
 
 # Same rule as in the API contract.
 _LETTERS = "A-Za-z0-9ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸÆŒàâäçéèêëîïôöùûüÿæœ"
@@ -36,8 +45,9 @@ class Project:
 
     name: str
     tracked_branch: str | None = None
-    # Date of the latest scan that changed the findings.
+    # Dates of the latest scans that changed the findings, for code and for dependencies.
     last_tracked_at: str | None = None
+    last_sca_tracked_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,10 +79,19 @@ def summary_from(value: object) -> Summary:
 
 
 @dataclass(frozen=True, slots=True)
+class Inventory:
+    """Dependencies of a project, as of its latest tracked scan."""
+
+    report_id: str
+    at: str
+    components: tuple[Component, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ScanRecord:
     """Scan as stored: the whole report and what it did."""
 
-    report: Report
+    report: Report | ScaReport
     branch: str | None
     received_at: str
     summary: Summary
@@ -95,6 +114,20 @@ class Store(Protocol):
 
     def save_findings(self, project: str, findings: Iterable[TrackedFinding]) -> None:
         """Insert or update findings without touching their human fields."""
+        ...
+
+    def vulnerabilities(self, project: str) -> dict[str, TrackedVulnerability]:
+        """Followed dependency vulnerabilities by fingerprint."""
+        ...
+
+    def save_vulnerabilities(
+        self, project: str, vulnerabilities: Iterable[TrackedVulnerability]
+    ) -> None:
+        """Insert or update vulnerabilities without touching their human fields."""
+        ...
+
+    def save_inventory(self, project: str, inventory: Inventory) -> None:
+        """Replace the list of dependencies of a project."""
         ...
 
     def save_project(self, project: Project) -> None:
@@ -161,6 +194,42 @@ def _still_there(options: Options, path: str) -> bool:
     return options.source is None or file_exists(options.source, path)
 
 
+def _branch(options: Options, report: Report | ScaReport) -> str | None:
+    """Branch of a scan, as given or as written in the report."""
+    branch = options.branch or (report.source.branch if report.source else None)
+    if options.track_branch and branch is None:
+        raise ReportError("--track-branch needs a branch: use --branch")
+    return branch
+
+
+def _decide(
+    project: Project, options: Options, branch: str | None, at: str, last: str | None
+) -> tuple[Project, str | None]:
+    """Set the tracked branch if needed, and tell why a scan must not change anything."""
+    if branch and (options.track_branch or project.tracked_branch is None):
+        project = replace(project, tracked_branch=branch)
+    if project.tracked_branch and branch != project.tracked_branch:
+        return project, "branch"
+    if last and _moment(at) < _moment(last):
+        return project, "older"
+    return project, None
+
+
+def _summary(
+    outcome: Outcome[TrackedFinding] | Outcome[TrackedVulnerability], reason: str | None
+) -> Summary:
+    """Count the changes of a scan."""
+    return Summary(
+        reason is None,
+        len(outcome.new),
+        len(outcome.reopened),
+        len(outcome.still_open),
+        len(outcome.fixed),
+        outcome.untracked,
+        reason,
+    )
+
+
 def upload(store: Store, report: Report, options: Options) -> tuple[Summary, bool]:
     """Store a scan. Return its effect, and False when it had already been uploaded.
 
@@ -168,9 +237,7 @@ def upload(store: Store, report: Report, options: Options) -> tuple[Summary, boo
     """
     if options.source is not None:
         check_source(options.source, report)
-    branch = options.branch or (report.source.branch if report.source else None)
-    if options.track_branch and branch is None:
-        raise ReportError("--track-branch needs a branch: use --branch")
+    branch = _branch(options, report)
 
     with store.lock(options.project) as project:
         previous = store.scan_summary(project.name, report.report_id)
@@ -178,34 +245,61 @@ def upload(store: Store, report: Report, options: Options) -> tuple[Summary, boo
             return previous, False
         received = datetime.now().astimezone().isoformat(timespec="seconds")
         at = report.scan.started_at or received
-        if branch and (options.track_branch or project.tracked_branch is None):
-            project = replace(project, tracked_branch=branch)
-        reason = None
-        if project.tracked_branch and branch != project.tracked_branch:
-            reason = "branch"
-        elif project.last_tracked_at and _moment(at) < _moment(project.last_tracked_at):
-            reason = "older"
-
-        outcome: Outcome = update(
+        project, reason = _decide(project, options, branch, at, project.last_tracked_at)
+        outcome = update(
             store.findings(project.name),
             report,
             ScanRef(report.report_id, at),
             files_listed=options.files_listed,
             exists=lambda path: _still_there(options, path),
         )
-        summary = Summary(
-            reason is None,
-            len(outcome.new),
-            len(outcome.reopened),
-            len(outcome.still_open),
-            len(outcome.fixed),
-            outcome.untracked,
-            reason,
-        )
+        summary = _summary(outcome, reason)
         # The scan is written last: an interrupted upload can simply be run again.
         if reason is None:
             store.save_findings(project.name, outcome.changed)
             project = replace(project, last_tracked_at=at)
+        store.save_project(project)
+        store.save_scan(project.name, ScanRecord(report, branch, received, summary))
+    return summary, True
+
+
+def upload_dependencies(
+    store: Store,
+    report: ScaReport,
+    options: Options,
+    components: tuple[Component, ...] | None = None,
+) -> tuple[Summary, bool]:
+    """Store a dependency scan and, with an SBOM, the list of dependencies of the project.
+
+    A vulnerability is closed only when something was checked: no scan error, a non-empty
+    SBOM when one is given, and for a raw report without SBOM, at least one finding.
+    """
+    branch = _branch(options, report)
+    checked = report.sbom_tool is not None or bool(report.findings)
+    if components is not None:
+        checked = bool(components)
+    closable = checked and not report.scan.errors
+
+    with store.lock(options.project) as project:
+        previous = store.scan_summary(project.name, report.report_id)
+        if previous is not None:
+            return previous, False
+        received = datetime.now().astimezone().isoformat(timespec="seconds")
+        at = report.scan.started_at or received
+        project, reason = _decide(project, options, branch, at, project.last_sca_tracked_at)
+        outcome = update_vulnerabilities(
+            store.vulnerabilities(project.name),
+            report,
+            ScanRef(report.report_id, at),
+            closable=closable,
+        )
+        summary = _summary(outcome, reason)
+        if reason is None:
+            store.save_vulnerabilities(project.name, outcome.changed)
+            if components:
+                inventory = Inventory(report.report_id, at, components)
+                store.save_inventory(project.name, inventory)
+            project = replace(project, last_sca_tracked_at=at)
         store.save_project(project)
         store.save_scan(project.name, ScanRecord(report, branch, received, summary))
     return summary, True

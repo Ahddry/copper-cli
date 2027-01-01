@@ -15,8 +15,24 @@ from visu.api_client import ApiClient
 from visu.cli import main
 from visu.jsontools import as_list, as_object, as_str, str_tuple
 from visu.model import Severity, report_from_dict
-from visu.tracking import EventKind, Qualification, Status
-from visu.upload import Options, Summary, file_exists, project_name, summary_from, upload
+from visu.sbom import Component
+from visu.sca import sca_from_dict
+from visu.tracking import (
+    EventKind,
+    Qualification,
+    Status,
+    TrackedFinding,
+    TrackedVulnerability,
+)
+from visu.upload import (
+    Options,
+    Summary,
+    file_exists,
+    project_name,
+    summary_from,
+    upload,
+    upload_dependencies,
+)
 
 API = Path(__file__).parent.parent / "docs" / "api"
 CONTRACT = as_object(json.loads((API / "openapi.json").read_text()), "contract")
@@ -28,6 +44,22 @@ REPORT = {
     "findings": [],
 }
 SUMMARY = {"tracked": True, "new": 1, "reopened": 0, "still_open": 0, "fixed": 0, "untracked": 0}
+
+
+def components_of(value: object) -> tuple[Component, ...] | None:
+    """Components of a request, None when it has none."""
+    if value is None:
+        return None
+    entries = (as_object(item, "component") for item in as_list(value, "components"))
+    return tuple(
+        Component(
+            as_str(entry.get("name"), "name"),
+            as_str(entry.get("version"), "version"),
+            as_str(entry.get("purl"), "purl"),
+            str_tuple(entry.get("licenses")),
+        )
+        for entry in entries
+    )
 
 
 def schema(name: str) -> dict[str, object]:
@@ -50,10 +82,20 @@ def test_tracking_case(case: object) -> None:
             files_listed=request.get("files_listed") is True,
             missing_paths=frozenset(str_tuple(request.get("missing_paths"))),
         )
-        summary, added = upload(store, report_from_dict(request.get("report")), options)
+        report = as_object(request.get("report"), "report")
+        followed: dict[str, TrackedFinding] | dict[str, TrackedVulnerability]
+        if report.get("kind") == "sca":
+            components = components_of(request.get("components"))
+            summary, added = upload_dependencies(store, sca_from_dict(report), options, components)
+            followed = store.vulnerabilities("app")
+            inventory = store.inventories.get("app")
+            assert (inventory.report_id if inventory else None) == expected.get("inventory")
+        else:
+            summary, added = upload(store, report_from_dict(report), options)
+            followed = store.findings("app")
         assert added is expected.get("added")
         assert summary == summary_from(expected.get("summary"))
-        assert {k: v.status.value for k, v in store.tracked["app"].items()} == expected["statuses"]
+        assert {k: v.status.value for k, v in followed.items()} == expected["statuses"]
 
 
 def test_contract_matches_the_code() -> None:
@@ -68,6 +110,13 @@ def test_contract_matches_the_code() -> None:
     assert list(as_object(schema("Summary")["properties"], "p")) == [
         f.name for f in fields(Summary)
     ]
+    assert list(as_object(schema("Component")["properties"], "p")) == [
+        f.name for f in fields(Component)
+    ]
+    # The server adds the human fields to what the scans know.
+    assert set(as_object(schema("Vulnerability")["properties"], "p")) == {
+        f.name for f in fields(TrackedVulnerability)
+    } | {"qualification", "severity_override"}
 
 
 class FakeApi(BaseHTTPRequestHandler):
@@ -138,6 +187,35 @@ def test_command_sends_deleted_files_and_retries(
     sent = json.loads(FakeApi.seen[-1][3])
     assert sent["missing_paths"] == ["gone.py"]
     assert set(sent) <= set(as_object(schema("ScanUpload")["properties"], "properties"))
+
+
+def test_command_sends_dependencies(api: str, tmp_path: Path) -> None:
+    """A dependency report goes with the components of its SBOM, even empty."""
+    report = tmp_path / "sca.json"
+    report.write_text(
+        json.dumps(
+            {**REPORT, "kind": "sca", "scan": {"tool": {"name": "grype"}}, "sbom_tool": None}
+        )
+    )
+    sbom = tmp_path / "sbom.json"
+    command = ["upload", str(report), "--project", "app", "--branch", "main"]
+    component = {"type": "library", "name": "lib", "version": "1.0", "purl": "pkg:npm/lib@1.0"}
+    for arguments, components in (([], [component]), (["--sbom", str(sbom)], [component])):
+        sbom.write_text(json.dumps({"bomFormat": "CycloneDX", "components": components}))
+        FakeApi.answers = [(201, {}, {"summary": SUMMARY})]
+        assert main([*command, *arguments]) == 0
+    sbom.write_text(json.dumps({"bomFormat": "CycloneDX", "components": []}))
+    FakeApi.answers = [(200, {}, {"summary": SUMMARY})]
+    assert main([*command, "--sbom", str(sbom)]) == 0
+    assert [(m, p) for m, p, _, _ in FakeApi.seen] == [("POST", "/v1/projects/app/scans")] * 3
+    without, full, empty = (json.loads(body) for _, _, _, body in FakeApi.seen)
+    assert set(without) == {"report", "branch"}
+    assert full["components"] == [
+        {"name": "lib", "version": "1.0", "purl": "pkg:npm/lib@1.0", "licenses": []}
+    ]
+    assert empty["components"] == []
+    assert full["report"]["kind"] == "sca"
+    assert set(full) <= set(as_object(schema("DependencyUpload")["properties"], "properties"))
 
 
 def test_errors_and_redirects(api: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

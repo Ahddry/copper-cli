@@ -13,6 +13,7 @@ from visu.referential import (
     OWASP_LATEST_EDITION,
     OWASP_NAMES,
 )
+from visu.sca import ScaFinding, ScaReport
 
 
 class Detail(StrEnum):
@@ -26,6 +27,9 @@ class Detail(StrEnum):
     CWE = "cwe"
     FILES = "files"
     CLASSES = "classes"
+    DIRECT = "direct"
+    PACKAGES = "packages"
+    EXPLOITED = "exploited"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +38,8 @@ class Section:
 
     title: str
     header: str
-    rows: tuple[tuple[str, int], ...]
+    rows: tuple[tuple[str, int | str], ...]
+    value_header: str = "Count"
     total: int | None = None
     note: str | None = None
     icon: str = ""
@@ -57,7 +62,7 @@ def _ranked(title: str, header: str, icon: str, values: Iterable[str]) -> Sectio
     return Section(title, header, rows, total=sum(counts.values()), icon=icon, count_rows=True)
 
 
-def severity_section(report: Report) -> Section:
+def severity_section(report: Report | ScaReport) -> Section:
     """Count active findings per severity."""
     counts = Counter(f.severity for f in report.findings if not f.suppressed)
     rows = tuple(
@@ -78,7 +83,7 @@ def _owasp(title: str, findings: list[Finding], editions: tuple[str, ...]) -> Se
     return Section(title, "OWASP", rows, icon="🔟")
 
 
-def _cwe(findings: list[Finding]) -> Section:
+def _cwe(findings: list[Finding] | list[ScaFinding]) -> Section:
     """Count CWE weaknesses and those belonging to the latest Top 25."""
     names = {w.id: w.name for f in findings for w in f.cwe if w.name}
     labels = (f"{w.id}: {names[w.id]}" if w.id in names else w.id for f in findings for w in f.cwe)
@@ -110,8 +115,75 @@ def _other_editions(findings: list[Finding]) -> str | None:
     return note
 
 
-def detail_section(report: Report, detail: Detail) -> Section:
-    """Build one of the optional sections from active findings."""
+def _packages(findings: list[ScaFinding]) -> Section:
+    """Count vulnerabilities per package version."""
+    values = (f"{f.package.name} {f.package.version}".strip() for f in findings)
+    ranked = _ranked("Vulnerable packages", "Package", "📦", values)
+    fixable = sum(bool(f.fixed_versions) for f in findings)
+    note = f"Vulnerabilities with a fixed version: {fixable} of {len(findings)}."
+    return replace(ranked, note=note if findings else None, note_icon="🔧")
+
+
+def _direct(findings: list[ScaFinding]) -> Section:
+    """Count the vulnerabilities of the packages the project declares itself."""
+    values = (f"{f.package.name} {f.package.version}".strip() for f in findings if f.direct)
+    ranked = _ranked("Vulnerable direct dependencies", "Package", "🎯", values)
+    unknown = sum(f.direct is None for f in findings)
+    indirect = sum(f.direct is False for f in findings)
+    notes = []
+    if indirect:
+        notes.append(f"Vulnerabilities in other packages: {indirect}.")
+    if unknown:
+        notes.append(
+            f"Vulnerabilities where it is unknown: {unknown} (give --source, or use visu sca)."
+        )
+    return replace(ranked, note=" ".join(notes) or None, note_icon="💡")
+
+
+def _exploited(findings: list[ScaFinding]) -> Section:
+    """List vulnerabilities known to be exploited, the most likely first."""
+    listed = sorted((f for f in findings if f.kev), key=lambda f: -(f.epss or 0))
+    rows: list[tuple[str, int | str]] = []
+    for f in listed:
+        label = f"{f.vulnerability_id} in {f.package.name} {f.package.version}"
+        if f.fixed_versions:
+            label += f", fixed in {', '.join(f.fixed_versions)}"
+        rows.append((label, "-" if f.epss is None else f"{f.epss:.0%}"))
+    unknown = bool(findings) and all(f.kev is None for f in findings)
+    return Section(
+        "Known exploited vulnerabilities (CISA KEV)",
+        "Vulnerability",
+        tuple(rows),
+        value_header="EPSS",
+        note="This report carries no exploitation data." if unknown else None,
+        icon="🔥",
+        empty_note=True,
+    )
+
+
+def _sca_section(report: ScaReport, detail: Detail) -> Section | None:
+    """Optional sections that make sense for dependencies."""
+    findings = [f for f in report.findings if not f.suppressed]
+    match detail:
+        case Detail.DIRECT:
+            return _direct(findings)
+        case Detail.PACKAGES:
+            return _packages(findings)
+        case Detail.EXPLOITED:
+            return _exploited(findings)
+        case Detail.TECHNOLOGIES:
+            values = (f.package.type for f in findings)
+            return _ranked("Ecosystems", "Ecosystem", "🔣", values)
+        case Detail.CWE:
+            return _cwe(findings)
+        case _:
+            return None
+
+
+def detail_section(report: Report | ScaReport, detail: Detail) -> Section | None:
+    """Build one of the optional sections from active findings, when it applies."""
+    if isinstance(report, ScaReport):
+        return _sca_section(report, detail)
     findings = [f for f in report.findings if not f.suppressed]
     match detail:
         case Detail.TECHNOLOGIES:
@@ -135,9 +207,11 @@ def detail_section(report: Report, detail: Detail) -> Section:
             return _owasp("OWASP Top 10:2017", findings, ("2017",))
         case Detail.OWASP_ALL:
             return _owasp("OWASP Top 10, all editions", findings, tuple(OWASP_EDITIONS))
+        case _:
+            return None
 
 
-def notices(report: Report) -> list[str]:
+def notices(report: Report | ScaReport) -> list[str]:
     """Warn about anything that makes the counts incomplete."""
     messages = []
     suppressed = sum(f.suppressed for f in report.findings)

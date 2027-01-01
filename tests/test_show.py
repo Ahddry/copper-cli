@@ -19,7 +19,7 @@ from visu.model import (
     Weakness,
 )
 from visu.render import Format, render
-from visu.summary import Detail, detail_section, severity_section
+from visu.summary import Detail, Section, detail_section, severity_section
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -44,6 +44,13 @@ def finding(
     )
 
 
+def section_of(report: Report, detail: Detail) -> Section:
+    """A section known to apply to code reports."""
+    section = detail_section(report, detail)
+    assert section is not None
+    return section
+
+
 def report_of(*findings: Finding) -> Report:
     """Wrap findings in a report."""
     return Report(scan=Scan(tool=Tool("t")), findings=findings)
@@ -53,8 +60,8 @@ def test_counts_ignore_suppressed_findings() -> None:
     """Suppressed findings appear in no count."""
     report = report_of(finding(), finding(suppressed=True))
     assert severity_section(report).total == 1
-    assert (detail_section(report, Detail.CWE).note or "").endswith(": 1")
-    rows = dict(detail_section(report, Detail.OWASP_ALL).rows)
+    assert (section_of(report, Detail.CWE).note or "").endswith(": 1")
+    rows = dict(section_of(report, Detail.OWASP_ALL).rows)
     assert rows["A05:2025 - Injection"] == 1
     assert rows["A10:2021 - Server-Side Request Forgery (SSRF)"] == 1
     assert len(rows) == 11
@@ -91,7 +98,7 @@ def test_command_reports_unusable_input(tmp_path: Path, capsys: pytest.CaptureFi
 )
 def test_owasp_sections_show_a_single_edition(detail: Detail, edition: str, size: int) -> None:
     """Each option lists one edition only, or nothing when no finding has it."""
-    rows = detail_section(report_of(finding()), detail).rows
+    rows = section_of(report_of(finding()), detail).rows
     assert len(rows) == size
     assert all(f":{edition} - " in label for label, _ in rows)
 

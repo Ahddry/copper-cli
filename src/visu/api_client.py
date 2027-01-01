@@ -4,12 +4,15 @@ import json
 import time
 import urllib.error
 import urllib.request
+from dataclasses import asdict
 from email.message import Message
 from typing import IO
 from urllib.parse import quote, urlsplit
 
 from visu.jsontools import ReportError, as_list, as_object, as_str, optional_str
 from visu.model import Report, report_to_dict
+from visu.sbom import Component
+from visu.sca import ScaReport, sca_to_dict
 from visu.upload import Options, Summary, check_source, file_exists, summary_from
 
 _MAX_RESPONSE = 10 * 1024 * 1024
@@ -101,9 +104,7 @@ class ApiClient:
 
     def upload(self, report: Report, options: Options) -> tuple[Summary, bool]:
         """Send a scan. Return its effect, and False when it had already been received."""
-        if options.track_branch:
-            raise ReportError("With the API, the tracked branch is changed in the web application")
-        project = f"/projects/{quote(options.project, safe='')}"
+        project = self._project_path(options)
         missing: list[str] = []
         if options.source is not None:
             check_source(options.source, report)
@@ -119,6 +120,32 @@ class ApiClient:
             "files_listed": options.files_listed,
             "missing_paths": missing,
         }
+        return self._send(project, options, body)
+
+    def upload_dependencies(
+        self,
+        report: ScaReport,
+        options: Options,
+        components: tuple[Component, ...] | None = None,
+    ) -> tuple[Summary, bool]:
+        """Send a dependency scan and, when there is one, the components of its SBOM."""
+        project = self._project_path(options)
+        body: dict[str, object] = {"report": sca_to_dict(report)}
+        # An empty list says that the SBOM is empty, which is not the same as no SBOM.
+        if components is not None:
+            body["components"] = [asdict(component) for component in components]
+        return self._send(project, options, body)
+
+    def _project_path(self, options: Options) -> str:
+        """Path of the project, refusing what only the web application may change."""
+        if options.track_branch:
+            raise ReportError("With the API, the tracked branch is changed in the web application")
+        return f"/projects/{quote(options.project, safe='')}"
+
+    def _send(
+        self, project: str, options: Options, body: dict[str, object]
+    ) -> tuple[Summary, bool]:
+        """Post a scan and read what it changed."""
         if options.branch:
             body["branch"] = options.branch
         status, answer = self._call("POST", f"{project}/scans", body)

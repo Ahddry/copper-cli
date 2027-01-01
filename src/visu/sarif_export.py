@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from visu.adapters.sarif import FINGERPRINT_KEY
 from visu.model import Finding, Report, Severity, SuppressionKind
+from visu.sca import ScaReport
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 # Level and "security-severity" score, the GitHub convention, of each severity.
@@ -95,4 +96,55 @@ def report_to_sarif(report: Report) -> dict[str, object]:
         run["invocations"] = [
             {"executionSuccessful": True, "toolExecutionNotifications": notifications}
         ]
+    return {"$schema": _SCHEMA, "version": "2.1.0", "runs": [run]}
+
+
+def sca_to_sarif(report: ScaReport) -> dict[str, object]:
+    """Serialise a dependency report. Only direct dependencies have a file to point at."""
+    rules: dict[str, dict[str, object]] = {}
+    results: list[dict[str, object]] = []
+    for finding in report.findings:
+        level, score = _LEVELS[finding.severity]
+        package = finding.package
+        if finding.vulnerability_id not in rules:
+            properties: dict[str, object] = {
+                "tags": ["security", "dependency", *(w.id for w in finding.cwe)]
+            }
+            if score:
+                properties["security-severity"] = score
+            rule: dict[str, object] = {
+                "id": finding.vulnerability_id,
+                "shortDescription": {"text": finding.title},
+                "properties": properties,
+            }
+            if finding.url:
+                rule["helpUri"] = finding.url
+            rules[finding.vulnerability_id] = rule
+        message = f"{finding.vulnerability_id} in {package.name} {package.version}"
+        if finding.fixed_versions:
+            message += f", fixed in {', '.join(finding.fixed_versions)}"
+        location: dict[str, object] = {
+            "logicalLocations": [{"fullyQualifiedName": package.purl or package.name}]
+        }
+        if finding.manifests:
+            location["physicalLocation"] = {
+                "artifactLocation": {"uri": quote(finding.manifests[0])},
+                "region": {"startLine": 1},
+            }
+        result: dict[str, object] = {
+            "ruleId": finding.vulnerability_id,
+            "level": level,
+            "message": {"text": message},
+            "locations": [location],
+            "partialFingerprints": {FINGERPRINT_KEY: finding.fingerprint},
+        }
+        if score:
+            result["properties"] = {"security-severity": score}
+        if finding.suppressed:
+            result["suppressions"] = [{"kind": "external"}]
+        results.append(result)
+    driver: dict[str, object] = {"name": report.scan.tool.name, "rules": list(rules.values())}
+    if report.scan.tool.version:
+        driver["semanticVersion"] = report.scan.tool.version
+    run = {"tool": {"driver": driver}, "results": results}
     return {"$schema": _SCHEMA, "version": "2.1.0", "runs": [run]}

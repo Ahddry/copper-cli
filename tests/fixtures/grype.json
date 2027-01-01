@@ -1,0 +1,30 @@
+{
+    "descriptor": {"name": "grype", "version": "0.124.0", "timestamp": "2027-01-01T10:00:00+01:00"},
+    "matches": [
+        {
+            "vulnerability": {
+                "id": "GHSA-aaaa-bbbb-cccc",
+                "severity": "Critical",
+                "description": "Authorization bypass",
+                "dataSource": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+                "cvss": [{"version": "4.0", "vector": "CVSS:4.0/AV:N", "metrics": {"baseScore": 9.3}}],
+                "knownExploited": [{"cve": "CVE-2025-0001"}],
+                "epss": [{"cve": "CVE-2025-0001", "epss": 0.99}],
+                "cwes": [{"cwe": "CWE-285"}, {"cwe": "CWE-285"}],
+                "fix": {"versions": ["13.5.9"], "state": "fixed"}
+            },
+            "relatedVulnerabilities": [{"id": "CVE-2025-0001", "cvss": []}],
+            "artifact": {"name": "@types/demo", "version": "13.0.5", "type": "npm", "purl": "pkg:npm/%40types/demo@13.0.5"}
+        },
+        {
+            "vulnerability": {"id": "CVE-2025-0002", "severity": "Unknown", "fix": {"versions": []}},
+            "artifact": {"name": "other", "version": "1.0", "type": "python", "purl": "pkg:pypi/other@1.0"}
+        }
+    ],
+    "ignoredMatches": [
+        {
+            "vulnerability": {"id": "CVE-2025-0003", "severity": "High"},
+            "artifact": {"name": "other", "version": "1.0", "type": "python", "purl": "pkg:pypi/other@1.0"}
+        }
+    ]
+}

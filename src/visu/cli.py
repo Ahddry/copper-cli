@@ -6,20 +6,25 @@ import os
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from visu.api_client import ApiClient
 from visu.gate import GateResult, Thresholds, evaluate
 from visu.jsontools import ReportError
-from visu.loader import lists_scanned_files, load_report
+from visu.loader import is_dependency_report, lists_scanned_files, load_any, load_report
+from visu.manifests import mark_direct
 from visu.model import report_to_dict
 from visu.normalize import normalise_report
 from visu.render import Format, render
 from visu.rulesets import CHOICES, DEFAULT
-from visu.sarif_export import report_to_sarif
+from visu.sarif_export import report_to_sarif, sca_to_sarif
+from visu.sbom import read_components
+from visu.sca import ScaReport, sca_to_dict
+from visu.sca_scan import SbomTool, ScaEngine, scan_dependencies
 from visu.scanner import Engine, scan
 from visu.summary import Detail, notices
-from visu.upload import Options, Store, Summary, project_name, upload
+from visu.upload import Options, Store, Summary, project_name, upload, upload_dependencies
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -30,6 +35,10 @@ _DETAIL_FLAGS = {
     Detail.CWE: ("-c --cwe", "CWE weaknesses"),
     Detail.FILES: ("-f --files", "files with vulnerabilities"),
     Detail.CLASSES: ("-C --vuln-class", "vulnerability classes (Semgrep)"),
+    Detail.DIRECT: ("-d --direct", "vulnerable direct dependencies (SCA)"),
+    Detail.DIRECT: ("-d --direct", "vulnerable direct dependencies (SCA)"),
+    Detail.PACKAGES: ("-p --packages", "vulnerable packages (SCA)"),
+    Detail.EXPLOITED: ("-k --kev", "known exploited vulnerabilities (SCA)"),
 }
 # Older editions are only shown when asked for.
 _NOT_IN_ALL = {Detail.OWASP_2021, Detail.OWASP_2017, Detail.OWASP_ALL}
@@ -39,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Declare the commands and their options."""
     parser = argparse.ArgumentParser(prog="visu", description="Read and check SAST reports.")
     commands = parser.add_subparsers(dest="command", required=True)
-    show = commands.add_parser("show", help="summarise a Semgrep, SARIF or visu report")
+    show = commands.add_parser("show", help="summarise a SAST or SCA report")
     show.add_argument("report", type=Path)
     show.add_argument("-a", "--all", action="store_true", help="every section, latest OWASP only")
     for detail, (flags, text) in _DETAIL_FLAGS.items():
@@ -50,12 +59,21 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("-F", "--format", type=Format, choices=list(Format), default=Format.CONSOLE)
     show.add_argument("-o", "--output", type=Path, help="write to this file instead of the console")
 
-    gate = commands.add_parser("gate", help="check a report against High and Critical limits")
+    show.add_argument(
+        "--source", type=Path, help="project directory, to find direct dependencies of raw reports"
+    )
+
+    gate = commands.add_parser(
+        "gate", help="check a SAST or SCA report against High and Critical limits"
+    )
     gate.add_argument("report", type=Path)
     gate.add_argument("--max-high", type=int, help="exceeded above this number of findings")
     gate.add_argument("--max-high-percent", type=float, help="exceeded above this share")
     gate.add_argument(
         "--min-high", type=int, help="apply the percentage only from this number of findings"
+    )
+    gate.add_argument(
+        "--max-kev", type=int, help="known exploited vulnerabilities allowed (SCA only)"
     )
     gate.add_argument("--enforce", action="store_true", help="exit with 1 when a limit is exceeded")
 
@@ -89,7 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     uploading.add_argument("report", type=Path)
     uploading.add_argument("--project", help="default: $VISU_PROJECT")
-    uploading.add_argument("--source", type=Path, help="scanned directory, to detect deletions")
+    uploading.add_argument(
+        "--source",
+        type=Path,
+        help="project directory, to detect deleted files or direct dependencies",
+    )
+    uploading.add_argument("--sbom", type=Path, help="CycloneDX SBOM of a dependency report")
     uploading.add_argument("--branch", help="override the branch written in the report")
     uploading.add_argument(
         "--track-branch", action="store_true", help="make this branch the tracked one"
@@ -97,6 +120,26 @@ def build_parser() -> argparse.ArgumentParser:
     uploading.add_argument(
         "--require", action="store_true", help="fail when no destination is configured"
     )
+
+    dependencies = commands.add_parser(
+        "sca", help="list the dependencies (SBOM) of a project and their vulnerabilities"
+    )
+    dependencies.add_argument("target", nargs="?", type=Path, default=Path("."))
+    dependencies.add_argument(
+        "--sbom", type=SbomTool, choices=list(SbomTool), default=SbomTool.SYFT
+    )
+    dependencies.add_argument(
+        "-e", "--engine", type=ScaEngine, choices=list(ScaEngine), default=ScaEngine.GRYPE
+    )
+    dependencies.add_argument("-F", "--format", choices=("json", "sarif"), default="json")
+    dependencies.add_argument("-o", "--output", type=Path, help="default: visu-sca-report.<format>")
+    dependencies.add_argument("--sbom-output", type=Path, default=Path("visu-sbom.cdx.json"))
+    dependencies.add_argument(
+        "--install-deps",
+        action="store_true",
+        help="let cdxgen run package managers and build tools on the project",
+    )
+    dependencies.add_argument("-q", "--quiet", action="store_true", help="print nothing on success")
     return parser
 
 
@@ -104,7 +147,11 @@ def _show(args: argparse.Namespace) -> int:
     """Print or save the summary of a report."""
     details = [d for d in Detail if getattr(args, d.value) or (args.all and d not in _NOT_IN_ALL)]
     colour = args.output is None and sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    report = load_report(args.report)
+    report = load_any(args.report)
+    if args.source is not None and isinstance(report, ScaReport):
+        if not args.source.is_dir():
+            raise ReportError(f"--source is not a directory: {args.source}")
+        report = mark_direct(report, args.source)
     text = render(report, details, args.format, colour, args.verbose)
     if args.output is None:
         sys.stdout.write(text)
@@ -134,8 +181,8 @@ def _print_gate(result: GateResult, enforce: bool) -> None:
 
 def _gate(args: argparse.Namespace) -> int:
     """Check the limits and tell the pipeline whether to stop."""
-    thresholds = Thresholds(args.max_high, args.max_high_percent, args.min_high)
-    report = load_report(args.report)
+    thresholds = Thresholds(args.max_high, args.max_high_percent, args.min_high, args.max_kev)
+    report = load_any(args.report)
     result = evaluate(report, thresholds)
     _print_gate(result, args.enforce)
     for notice in notices(report):
@@ -159,6 +206,21 @@ def _scan(args: argparse.Namespace) -> int:
         colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
         sys.stdout.write(render(report, [], Format.CONSOLE, colour))
         print(f"Report saved to {output}")
+    return 0
+
+
+def _sca(args: argparse.Namespace) -> int:
+    """Analyse the dependencies, save the SBOM and the report, and summarise."""
+    output = args.output or Path(f"visu-sca-report.{args.format}")
+    if output.resolve() == args.sbom_output.resolve():
+        raise ReportError("--output and --sbom-output name the same file")
+    report, sbom = scan_dependencies(args.target, args.sbom, args.engine, args.install_deps)
+    _write(args.sbom_output, sbom)
+    _write(output, sca_to_sarif(report) if args.format == "sarif" else sca_to_dict(report))
+    if not args.quiet:
+        colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        sys.stdout.write(render(report, [], Format.CONSOLE, colour))
+        print(f"Report saved to {output}, SBOM to {args.sbom_output}")
     return 0
 
 
@@ -232,17 +294,42 @@ def _upload(args: argparse.Namespace) -> int:
         branch=args.branch,
         track_branch=args.track_branch,
         source=args.source,
-        files_listed=lists_scanned_files(args.report),
     )
-    report = load_report(args.report, args.source)
-    if url:
-        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
-        summary, added = client.upload(report, options)
+    if is_dependency_report(args.report):
+        summary, added = _upload_dependencies(args, url, uri, options)
     else:
-        with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
-            summary, added = upload(store, report, options)
+        if args.sbom is not None:
+            raise ReportError("--sbom only applies to dependency reports")
+        options = replace(options, files_listed=lists_scanned_files(args.report))
+        report = load_report(args.report, args.source)
+        if url:
+            client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+            summary, added = client.upload(report, options)
+        else:
+            with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+                summary, added = upload(store, report, options)
     _print_upload(summary, project, added)
     return 0
+
+
+def _upload_dependencies(
+    args: argparse.Namespace, url: str | None, uri: str | None, options: Options
+) -> tuple[Summary, bool]:
+    """Send a dependency report and its SBOM to the API or to the database."""
+    report = load_any(args.report)
+    if not isinstance(report, ScaReport):
+        raise ReportError(f"{args.report}: not a dependency report")
+    if args.source is not None:
+        if not args.source.is_dir():
+            raise ReportError(f"--source is not a directory: {args.source}")
+        report = mark_direct(report, args.source)
+    components = None if args.sbom is None else read_components(args.sbom)
+    options = replace(options, source=None)
+    if url:
+        client = ApiClient(url, os.environ.get("VISU_API_TOKEN", ""))
+        return client.upload_dependencies(report, options, components)
+    with open_store(str(uri), os.environ.get("VISU_MONGODB_DATABASE")) as store:
+        return upload_dependencies(store, report, options, components)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -251,6 +338,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         commands = {"show": _show, "gate": _gate, "normalize": _normalize, "scan": _scan}
         commands["upload"] = _upload
+        commands["sca"] = _sca
         return commands[args.command](args)
     except (ValueError, OSError) as error:
         print(f"visu: {error}", file=sys.stderr)

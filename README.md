@@ -2,8 +2,6 @@
 
 Set of custom SAST output reports visualisation tools
 
-> ⚠️ These tools are being rewritten as a single `visu` Python package. Section 6 still describes a legacy script.
-
 ## Development
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
@@ -29,7 +27,7 @@ Semgrep OSS does not include the matched code in its reports, so it has to be re
 
 ## 1. visu show
 
-Summarises a Semgrep JSON report, a SARIF 2.1.0 report (gosec, Depscan, etc.) or a native `visu` report. The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.
+Summarises a code (SAST) report (Semgrep JSON, SARIF 2.1.0 or native `visu`) or a dependency (SCA) report (Grype JSON or `depscan.findings.json` from dep-scan 7). The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.
 
 ```bash
 uv run visu show report.json                 # Severity summary
@@ -48,6 +46,10 @@ uv run visu show report.json -a -F text -o summary.txt
 | `-c`, `--cwe` | CWE weaknesses, and how many findings are in the CWE Top 25 (2026) |
 | `-f`, `--files` | Files with vulnerabilities |
 | `-C`, `--vuln-class` | Vulnerability classes (Semgrep) |
+| `-d`, `--direct` | Vulnerable direct dependencies (SCA) |
+| `--source` | Project directory, for the direct dependencies of a raw report |
+| `-p`, `--packages` | Vulnerable packages, and how many vulnerabilities have a fixed version (SCA) |
+| `-k`, `--kev` | Known exploited vulnerabilities (CISA KEV), with their EPSS probability (SCA) |
 | `-V`, `--verbose` | Also show empty sections and notes without information, hidden by default |
 | `-F`, `--format` | `console` (default), `text` or `markdown` |
 | `-o`, `--output` | Write to a file instead of the console |
@@ -56,9 +58,15 @@ When a scanner gives no 2025 category, it is computed from the CWE, using the [O
 
 Suppressed findings (`nosemgrep`, SARIF suppressions) are not counted; their number is shown apart. The command exits with 0 on success and 2 when the report cannot be read.
 
+### 1.1. Dependency reports
+
+Reports written by [`visu sca`](#5-visu-sca) and raw Grype or dep-scan reports are accepted. Only the sections that apply are shown: languages (ecosystems), CWE, direct dependencies, packages and exploited vulnerabilities. A dep-scan report carries no EPSS or KEV data. Vulnerabilities ignored by Grype rules or VEX are counted as suppressed. An unknown severity counts as Medium, and Negligible as Info.
+
+A raw report does not say which packages are direct dependencies: add `--source <project>`. A `visu sca` report already knows.
+
 ## 2. visu gate
 
-Checks a report (same formats as `visu show`) against limits on High and Critical findings. Suppressed findings are not counted.
+Checks a code or dependency report (same formats as `visu show`) against limits on High and Critical findings. Suppressed findings are not counted.
 
 ```bash
 uv run visu gate report.json --max-high 5                                    # Warns only
@@ -71,9 +79,10 @@ uv run visu gate report.json --max-high-percent 20 --min-high 3 --enforce
 | `--max-high` | Exceeded when there are more findings than this number |
 | `--max-high-percent` | Exceeded when their share of all findings is above this percentage |
 | `--min-high` | Applies the percentage only from this number of findings |
+| `--max-kev` | Exceeded when there are more known exploited vulnerabilities (CISA KEV) than this number. Grype reports only |
 | `--enforce` | Makes an exceeded limit block the pipeline |
 
-At least one of `--max-high` or `--max-high-percent` is required. When both are given, exceeding either one fails the gate.
+At least one of `--max-high`, `--max-high-percent` or `--max-kev` is required. When several are given, exceeding any one fails the gate. `--max-kev` on a report without exploitation data is an error, so that missing data never passes.
 
 | Exit code | Meaning |
 |---|---|
@@ -154,7 +163,41 @@ The pins are in [src/visu/rulesets.py](src/visu/rulesets.py). `default` needs no
 
 If Opengrep fails on a new invalid rule, its message names it: add it to `removed`. Rule changes can add, remove or rename findings. A renamed rule gives new fingerprints.
 
-## 5. visu upload
+## 5. visu sca
+
+Lists the dependencies of a project (CycloneDX SBOM) and looks for their vulnerabilities. The tools must be installed and on `PATH`.
+
+```bash
+uv run visu sca path/to/project                              # Syft, then Grype
+uv run visu sca path/to/project --sbom cdxgen -e depscan
+uv run visu sca path/to/project -F sarif -o sca.sarif -q
+uv run visu show -a visu-sca-report.json
+```
+
+| Option | Effect |
+|---|---|
+| `target` | Project directory, the current one by default |
+| `--sbom` | `syft` (default) or `cdxgen` |
+| `-e`, `--engine` | `grype` (default) or `depscan` (7.x) |
+| `-F`, `--format` | `json` (default, native format) or `sarif` |
+| `-o`, `--output` | Report, `visu-sca-report.<format>` by default |
+| `--sbom-output` | SBOM, `visu-sbom.cdx.json` by default |
+| `--install-deps` | Lets cdxgen run the package managers and build tools of the project |
+| `-q`, `--quiet` | Print nothing on success |
+
+Exit codes are those of `visu scan`. Use `visu gate` to block a pipeline.
+
+- **Nothing of the project is executed** unless `--install-deps` is given. Only use it on code you trust.
+- Syft is asked for npm development dependencies too (`SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES` to change it).
+- Syft does not resolve builds: from a `pom.xml` or an unlocked `requirements.txt` it only lists direct dependencies. Scan built artefacts, or lock the dependencies. It also misses libraries copied into the code, which cdxgen can detect.
+- The tools run outside the project, so their configuration files in it are ignored, except `.grype.yaml`: what it ignores stays in the report as suppressed.
+- dep-scan analyses the SBOM, not the sources: no reachability analysis.
+
+**Direct dependencies** are read from `package.json` (with `package-lock.json` for the exact version), `requirements*.txt` and `pyproject.toml`. For other ecosystems the answer is unknown. A library copied into the code is not declared, so it is not counted as direct.
+
+SARIF output does not carry everything, and only direct dependencies point at a file.
+
+## 6. visu upload
 
 Records a report through a tracking API or directly in MongoDB, and follows each finding of a project from one scan to the next: new, still open, fixed, reopened. It accepts the same formats as `visu show` and replaces the former `sast-parser` script. The rules are described in [docs/suivi.md](docs/suivi.md) (in French).
 
@@ -169,7 +212,8 @@ uv run visu upload report.json --project my-app --source path/to/project
 | Option | Effect |
 |---|---|
 | `--project` | Project name, or `VISU_PROJECT`: letters (French accents allowed), digits, `.`, `_`, `-` |
-| `--source` | Root of the scanned code: closes the findings of deleted files |
+| `--source` | Project root: closes the findings of deleted files (code), or marks direct dependencies (raw SCA report) |
+| `--sbom` | CycloneDX SBOM of a dependency report: records the list of dependencies |
 | `--branch` | Branch of the scan, when the report does not name it or names it wrongly |
 | `--track-branch` | Makes this branch the tracked one |
 | `--require` | Fails when no destination is configured |
@@ -189,134 +233,20 @@ A project follows **one branch**, the first one uploaded. Scans of other branche
 
 The database holds whole reports, including the matched code. Restrict its access accordingly.
 
-### 5.1. Try it locally
+Dependency reports (`visu sca`, Grype or dep-scan) go to the same project, through either destination:
+
+```bash
+uv run visu sca path/to/project -o sca.json --sbom-output sbom.cdx.json
+uv run visu upload sca.json --project my-app --sbom sbom.cdx.json
+```
+
+Send the JSON reports, not SARIF. Only native `visu` reports are recognised when uploaded twice.
+
+### 6.1. Try it locally
 
 ```bash
 docker run -d --name visu-mongo -p 127.0.0.1:27017:27017 mongo:8
-VISU_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upload.py
+VISU_TEST_MONGODB_URI="mongodb://localhost:27017" uv run pytest tests/test_upload.py tests/test_upload_sca.py
 ```
 
 This test writes in a temporary database and drops it. The container has no authentication: keep it on `127.0.0.1`.
-
-## 6. sbom-parser
-
-> ⚠️ Do not point this legacy script at the database used by `visu upload`: their `projects` collections are not compatible.
-
-### 6.1. Description
-
-A script that reads a sbom file and/or an SCA report file from **Depscan**, and sends if possible the report to a NoSQL MongoDB database. It is designed to be used in a CI/CD pipeline.
-
-### 6.2. Usage
-
-To use the tool, you need to have a MongoDB database running with a collection named `sca` and another named `projects`.
-
-In your CI/CD environment, you need to set the following environment variables:
-
-- `PROJECT_ID`: The ID of the current project (numeric value)
-- `MONGODB_URL`: The URL of the MongoDB database (e.g. `url.example.com:27017`)
-- `MONGODB_USERNAME`: The username of the MongoDB database (e.g. `admin`)
-- `MONGODB_PASSWORD`: The password of the MongoDB database (e.g. `password`)
-
-**Optional**: Depending on your CI/CD environment, you may need the following environment variables to download the latest version of the script:
-
-- `PARSER_GITHUB_OWNER`: The owner of the repository (e.g. `username`)
-- `PARSER_GITHUB_REPO`: The name of the repository (e.g. `repository`)
-- `PARSER_GITHUB_TOKEN`: If the repository is private, you need to provide a GitHub token with the `repo` scope
-
-```bash
-# With the Python script
-python3 sbom-parser.py <path_to_sbom.json> <path_to_sca.json>
-```
-
-### 6.3. Example
-
-```yaml
-# Example with a GitHub Actions workflow file
-name: Appscan Factory SBOM-SCA
-on:
-    # Scan changed files in PRs (diff-aware scanning):
-    pull_request: {}
-    # Scan on-demand through GitHub Actions interface:
-    workflow_dispatch: {}
-    # Scan mainline branches and report all findings either on a schedule or on push:
-    push:
-        branches: ["master", "main"]
-    schedule:
-        - cron: "0 0 */5 * *"
-jobs:
-    # Perform SBOM generation and SCA audit with CycloneDX and Depscan:
-    SBOM-SCA:
-        name: SBOM - CycloneDX & SCA - Depscan
-        runs-on: ubuntu-latest
-        if: (github.actor != 'dependabot[bot]')
-
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
-            - name: Setup Python
-              uses: actions/setup-python@v4
-              with:
-                  python-version: "3.x"
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
-            - name: Install cdxgen
-              run: npm install -g @cyclonedx/cdxgen
-            - name: Install depscan
-              run: pip install owasp-depscan
-            - name: Verify installed tools
-              run: |
-                  cdxgen -v
-                  depscan --version
-            - name: Run CycloneDx
-              run: cdxgen -o cdxgen-sbom.json
-            - name: Run depscan
-              run: depscan --no-vuln-table --no-banner --bom cdxgen-sbom.json --reports-dir .
-            - name: Upload CycloneDx SBOM
-              uses: actions/upload-artifact@v4
-              with:
-                  name: cdxgen-sbom
-                  path: cdxgen-sbom.json
-            - name: Upload depscan report
-              uses: actions/upload-artifact@v4
-              with:
-                  name: depscan-report
-                  path: depscan-bom.json
-    # Parse and upload SBOM & SCA results to database:
-    SBOM-upload:
-        name: Parse and upload SBOM results
-        runs-on: ubuntu-latest
-        needs: SBOM-SCA
-        if: (github.actor != 'dependabot[bot]')
-
-        steps:
-            - name: Download SBOM artifact
-              uses: actions/download-artifact@v4.1.8
-              with:
-                  name: cdxgen-sbom
-            - name: Download depscan artifact
-              uses: actions/download-artifact@v4.1.8
-              with:
-                  name: depscan-report
-            - name: Setup Python
-              uses: actions/setup-python@v4
-              with:
-                  python-version: "3.x"
-            # Step to get the latest release version of the parser
-            - name: Get latest release
-              id: get_release
-              uses: pozetroninc/github-action-get-latest-release@master
-              with:
-                  owner: ${{ secrets.PARSER_GITHUB_OWNER }}
-                  repo: ${{ secrets.PARSER_GITHUB_REPO }}
-            - name: Download and install parser
-              run: wget https://github.com/${{secrets.PARSER_GITHUB_OWNER}}/${{ secrets.PARSER_GITHUB_REPO }}/releases/download/${{ steps.get_release.outputs.release }}/parsers.zip -O parsers.zip && unzip parsers.zip
-            - name: Install dependencies
-              run: pip install -r requirements.txt
-            - name: Parse results and upload to database
-              env:
-                  PROJECT_ID: ${{ secrets.PROJECT_ID }}
-                  MONGODB_URL: ${{ secrets.MONGODB_URL }}
-                  MONGODB_USERNAME: ${{ secrets.MONGODB_USERNAME }}
-                  MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
-              run: python sbom-parser.py cdxgen-sbom.json depscan-bom.json
-```

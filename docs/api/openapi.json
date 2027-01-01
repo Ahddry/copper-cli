@@ -3,7 +3,7 @@
   "info": {
     "title": "visu tracking API",
     "version": "1.0.0",
-    "description": "Follows SAST findings across scans. Tracking rules are in docs/suivi.md, with conformance cases in docs/api/tracking-cases.json. HTTPS only.\n\nAccess is granted project by project. Roles (x-role): 'ci' is an API key limited to one project; 'user' is any authenticated person; 'member' of the project reads, qualifies and comments; 'owner' also manages its members, tracked branch and keys. Whoever creates a project is its owner. A project one has no access to answers 404. The server takes the author of a change from the authentication, never from the body, and records a comment for every change of qualification or severity."
+    "description": "Follows SAST findings and vulnerable dependencies across scans. Tracking rules are in docs/suivi.md, with conformance cases in docs/api/tracking-cases.json. HTTPS only.\n\nAccess is granted project by project. Roles (x-role): 'ci' is an API key limited to one project; 'user' is any authenticated person; 'member' of the project reads, qualifies and comments; 'owner' also manages its members, tracked branch and keys. Whoever creates a project is its owner. A project one has no access to answers 404. The server takes the author of a change from the authentication, never from the body, and records a comment for every change of qualification or severity."
   },
   "servers": [
     {
@@ -224,7 +224,7 @@
     "/projects/{project}/scans": {
       "post": {
         "operationId": "uploadScan",
-        "summary": "Upload a scan",
+        "summary": "Upload a code or dependency scan",
         "security": [
           {
             "apiKey": []
@@ -246,7 +246,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ScanUpload"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ScanUpload"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DependencyUpload"
+                  }
+                ]
               }
             }
           }
@@ -396,7 +403,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Report"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Report"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScaReport"
+                    }
+                  ]
                 }
               }
             }
@@ -761,6 +775,429 @@
           },
           "404": {
             "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      }
+    },
+    "/projects/{project}/vulnerabilities": {
+      "get": {
+        "operationId": "listVulnerabilities",
+        "summary": "Followed dependency vulnerabilities",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "member",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Status"
+            }
+          },
+          {
+            "name": "qualification",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Qualification"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Severity"
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "kev",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "package",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vulnerabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VulnerabilityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      }
+    },
+    "/projects/{project}/vulnerabilities/{fingerprint}": {
+      "get": {
+        "operationId": "getVulnerability",
+        "summary": "Vulnerability with history and comments",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "member",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vulnerability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VulnerabilityDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "qualifyVulnerability",
+        "summary": "Qualify a vulnerability",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "member",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VulnerabilityDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      }
+    },
+    "/projects/{project}/vulnerabilities/{fingerprint}/comments": {
+      "post": {
+        "operationId": "addVulnerabilityComment",
+        "summary": "Comment a vulnerability",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "member",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      }
+    },
+    "/projects/{project}/inventory": {
+      "get": {
+        "operationId": "getInventory",
+        "summary": "Components of the latest dependency scan",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "member",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inventory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          }
+        }
+      }
+    },
+    "/components": {
+      "get": {
+        "operationId": "searchComponents",
+        "summary": "Projects using a package, among those the person has access to",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "purl",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Without version it matches every version; with one, only that version."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Uses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentUsePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1163,6 +1600,107 @@
           "report_id",
           "scan",
           "findings"
+        ],
+        "not": {
+          "required": [
+            "kind"
+          ]
+        }
+      },
+      "ScaReport": {
+        "type": "object",
+        "description": "Native visu dependency report, described in docs/datamodel.md.",
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "kind": {
+            "const": "sca"
+          },
+          "report_id": {
+            "type": "string"
+          },
+          "scan": {
+            "type": "object"
+          },
+          "sbom_tool": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "kind",
+          "report_id",
+          "scan",
+          "findings"
+        ]
+      },
+      "Component": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "purl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licenses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "purl",
+          "licenses"
+        ]
+      },
+      "DependencyUpload": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/ScaReport"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Overrides the branch of the report."
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "description": "Components of the SBOM. Absent when no SBOM is sent; an empty list is an empty SBOM."
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "sast",
+          "sca"
         ]
       },
       "ScanUpload": {
@@ -1319,7 +1857,21 @@
               }
             ]
           },
+          "last_sca_tracked_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "vulnerability_counts": {
             "$ref": "#/components/schemas/Counts"
           }
         },
@@ -1327,7 +1879,9 @@
           "name",
           "tracked_branch",
           "last_tracked_at",
-          "counts"
+          "last_sca_tracked_at",
+          "counts",
+          "vulnerability_counts"
         ]
       },
       "ProjectCreate": {
@@ -1365,6 +1919,9 @@
           "report_id": {
             "type": "string"
           },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
           "branch": {
             "type": [
               "string",
@@ -1387,6 +1944,7 @@
         },
         "required": [
           "report_id",
+          "kind",
           "branch",
           "received_at",
           "tool",
@@ -1522,6 +2080,171 @@
           "history"
         ]
       },
+      "Vulnerability": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "qualification": {
+            "$ref": "#/components/schemas/Qualification"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "severity_override": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vulnerability_id": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string",
+            "description": "Package URL without version."
+          },
+          "name": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "fixed_versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "direct": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kev": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "epss": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "tool": {
+            "type": "string"
+          },
+          "suppressed": {
+            "type": "boolean"
+          },
+          "first_seen": {
+            "$ref": "#/components/schemas/ScanRef"
+          },
+          "last_seen": {
+            "$ref": "#/components/schemas/ScanRef"
+          },
+          "fixed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScanRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
+          }
+        },
+        "required": [
+          "fingerprint",
+          "status",
+          "qualification",
+          "severity",
+          "severity_override",
+          "vulnerability_id",
+          "package",
+          "name",
+          "versions",
+          "title",
+          "fixed_versions",
+          "direct",
+          "kev",
+          "epss",
+          "tool",
+          "suppressed",
+          "first_seen",
+          "last_seen",
+          "fixed",
+          "history"
+        ]
+      },
+      "Inventory": {
+        "type": "object",
+        "properties": {
+          "report_id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            }
+          }
+        },
+        "required": [
+          "report_id",
+          "at",
+          "components"
+        ]
+      },
+      "ComponentUse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "component": {
+            "$ref": "#/components/schemas/Component"
+          }
+        },
+        "required": [
+          "project",
+          "at",
+          "component"
+        ]
+      },
       "Comment": {
         "type": "object",
         "properties": {
@@ -1554,6 +2277,27 @@
         "allOf": [
           {
             "$ref": "#/components/schemas/Finding"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            },
+            "required": [
+              "comments"
+            ]
+          }
+        ]
+      },
+      "VulnerabilityDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Vulnerability"
           },
           {
             "type": "object",
@@ -1818,6 +2562,48 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "VulnerabilityPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Vulnerability"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "ComponentUsePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentUse"
             }
           },
           "next_cursor": {

@@ -45,13 +45,43 @@ Un fichier supprimé n'est plus analysé : avec `--source`, la commande constate
 - Un fichier renommé donne une vulnérabilité corrigée et une nouvelle.
 - Une vulnérabilité sans fingerprint reste dans le scan mais n'est pas suivie.
 
+## Dépendances
+
+Un même projet suit le code et les dépendances, avec les mêmes statuts, qualifications et règles de branche. Les deux ont leur propre date de dernier scan : un scan de dépendances récent ne rend pas un scan de code « plus ancien ».
+
+Une entrée correspond à **un paquet et une vulnérabilité**, sans la version (la CVE quand elle existe). Les versions concernées sont listées dans `versions`. Une montée de version qui ne corrige rien garde la même entrée et sa qualification.
+
+### Quand est-elle corrigée ?
+
+Elle est absente d'un scan plus récent de la branche suivie, **quel que soit le moteur**, à condition que quelque chose ait été vérifié :
+
+- le scan ne signale aucune erreur ;
+- le SBOM envoyé n'est pas vide ;
+- pour un rapport brut envoyé sans SBOM, il contient au moins un résultat.
+
+Limites : un moteur à la base moins complète, ou un générateur de SBOM qui ne voit pas un paquet, ferme à tort. Changer de générateur peut ainsi fermer les vulnérabilités d'une bibliothèque copiée dans le code, que Syft ne détecte pas.
+
+Un scanner sans données EPSS ou KEV n'efface pas celles déjà connues.
+
+### Inventaire
+
+Avec `--sbom`, la liste des composants (nom, version, purl, licences) du dernier scan pris en compte remplace la précédente. Elle répond à « quels projets utilisent ce paquet ? » :
+
+```js
+db.inventories.find({"components.purl": /^pkg:npm\/next@/}, {project: 1})
+```
+
+Le SBOM complet n'est pas stocké (graphe et métadonnées) : le conserver comme artefact de CI.
+
 ## Collections
 
 | Collection | Clé unique | Contenu |
 |---|---|---|
-| `projects` | `name` | `tracked_branch`, `last_tracked_at`, verrou |
-| `scans` | `project`, `report_id` | `branch`, `received_at`, `summary`, `report` (format [natif](datamodel.md), complet) |
+| `projects` | `name` | `tracked_branch`, `last_tracked_at`, `last_sca_tracked_at`, verrou |
+| `scans` | `project`, `report_id` | `kind` (`sast` ou `sca`), `branch`, `received_at`, `summary`, `report` (format natif, complet) |
 | `findings` | `project`, `fingerprint` | `status`, champs humains, `tool`, `rule_id`, `rule_set`, `title`, `severity`, `path`, `start_line`, `suppressed`, `first_seen`, `last_seen`, `fixed`, `history` |
+| `vulnerabilities` | `project`, `fingerprint` | Comme `findings`, avec `vulnerability_id`, `package`, `name`, `versions`, `fixed_versions`, `direct`, `kev`, `epss` |
+| `inventories` | `project` | `report_id`, `at`, `components` |
 
 `first_seen`, `last_seen` et `fixed` valent `{report_id, at}`. `history` contient `{kind, report_id, at}`, avec `kind` parmi `detected`, `fixed`, `reopened`. Les compteurs ne sont pas stockés.
 
@@ -76,9 +106,11 @@ Les droits sont donnés projet par projet. La personne qui crée un projet en es
 
 | Rôle sur le projet | Droits |
 |---|---|
-| Clé de CI | Envoyer un scan, lire les chemins ouverts |
+| Clé de CI | Envoyer un scan (code ou dépendances), lire les chemins ouverts |
 | Membre | Lire, qualifier, commenter |
 | Propriétaire | En plus : membres et leur rôle, branche suivie, clés |
+
+La recherche d'un paquet (`GET /components`) ne porte que sur les projets auxquels la personne a accès.
 
 Un projet auquel on n'a pas accès répond `404`, pour ne pas révéler son existence. Il peut y avoir plusieurs propriétaires, et le dernier ne peut pas être retiré. L'auteur d'un changement vient de l'authentification, jamais du corps de la requête.
 
@@ -98,3 +130,11 @@ Celles de ce document, avec les précisions suivantes. Les [cas de test](api/tra
 6. Un `report_id` déjà reçu ne change rien : réponse `200` avec le résumé d'origine.
 7. Pour un scan non pris en compte, le résumé décrit ce qu'il aurait changé.
 8. Les envois d'un même projet sont traités l'un après l'autre.
+
+Pour un rapport de dépendances (`report.kind` vaut `sca`) :
+
+9. Les résultats de même fingerprint (plusieurs versions d'un paquet) forment une seule entrée.
+10. Quelque chose a été vérifié si `components` n'est pas vide ; si `components` est absent, si le rapport a un `sbom_tool` ou au moins un résultat. `components: []` (SBOM vide) n'est pas la même chose que `components` absent.
+11. Une entrée absente du scan est fermée, quel que soit le moteur, si quelque chose a été vérifié et que `scan.errors` est vide.
+12. L'inventaire n'est remplacé que par un scan pris en compte dont `components` n'est pas vide.
+13. La date du dernier scan pris en compte est distincte pour le code et pour les dépendances.
