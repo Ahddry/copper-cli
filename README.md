@@ -29,6 +29,10 @@ A finding is considered new when the matched lines are edited, or when the file 
 
 Semgrep OSS does not include the matched code in its reports, so it has to be read from the scanned sources. Without them, findings get no fingerprint.
 
+### Display
+
+On a terminal, `copper`, `copper --help`, `copper sast` and `copper sca` show the logo, `copper show` a one-line header, help messages are coloured and a spinner names the running step. None of this appears in a pipe, in a file or when `CI` is set. `NO_COLOR` removes the colours, and `-q` silences `sast` and `sca`.
+
 ## 1. copper show
 
 Summarises a code (SAST) report (Semgrep JSON, SARIF 2.1.0 or native `copper`) or a dependency (SCA) report (Grype JSON or `depscan.findings.json` from dep-scan 7). The format is detected from the content. It replaces the former `visu-semgrep` and `visu-semgrep-ci` scripts.

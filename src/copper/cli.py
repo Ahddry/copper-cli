@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from copper.api_client import ApiClient
 from copper.gate import GateResult, Thresholds, evaluate
@@ -24,7 +25,11 @@ from copper.sbom import read_components
 from copper.sca import ScaReport, sca_to_dict
 from copper.sca_scan import SbomTool, ScaEngine, scan_dependencies
 from copper.summary import Detail, notices
+from copper.ui import print_help, show_header, spinner
 from copper.upload import Options, Store, Summary, project_name, upload, upload_dependencies
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 _DETAIL_FLAGS = {
     Detail.TECHNOLOGIES: ("-l --languages", "impacted languages and technologies"),
@@ -44,9 +49,27 @@ _DETAIL_FLAGS = {
 _NOT_IN_ALL = {Detail.OWASP_2021, Detail.OWASP_2017, Detail.OWASP_ALL}
 
 
+class _Parser(argparse.ArgumentParser):
+    """Parser whose help is coloured, under the logo for the main one."""
+
+    def format_help(self) -> str:
+        """Plain help: Python 3.14 would colour it in its own way."""
+        vars(self)["color"] = False
+        return super().format_help()
+
+    def print_help(self, file: "SupportsWrite[str] | None" = None) -> None:
+        """Print the help, decorated on a terminal."""
+        if file is not None:
+            super().print_help(file)
+            return
+        if self.prog == "copper":
+            show_header(sys.stdout)
+        print_help(self.format_help(), sys.stdout)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Declare the commands and their options."""
-    parser = argparse.ArgumentParser(prog="copper", description="Read and check SAST reports.")
+    parser = _Parser(prog="copper", description="Run, read and track SAST and SCA scans.")
     commands = parser.add_subparsers(dest="command", required=True)
     show = commands.add_parser("show", help="summarise a SAST or SCA report")
     show.add_argument("report", type=Path)
@@ -154,6 +177,7 @@ def _show(args: argparse.Namespace) -> int:
         if not args.source.is_dir():
             raise ReportError(f"--source is not a directory: {args.source}")
         report = mark_direct(report, args.source)
+    show_header(sys.stderr, compact=True)
     text = render(report, details, args.format, colour, args.verbose)
     if args.output is None:
         sys.stdout.write(text)
@@ -201,7 +225,10 @@ def _write(path: Path, document: dict[str, object]) -> None:
 
 def _sast(args: argparse.Namespace) -> int:
     """Scan, save the report and summarise it. Findings do not change the exit code."""
-    report = scan(args.target, args.engine, args.rules or [DEFAULT])
+    if not args.quiet:
+        show_header(sys.stderr)
+    with spinner(args.quiet) as step:
+        report = scan(args.target, args.engine, args.rules or [DEFAULT], step=step)
     output = args.output or Path(f"copper-sast-report.{args.format}")
     _write(output, report_to_sarif(report) if args.format == "sarif" else report_to_dict(report))
     if not args.quiet:
@@ -216,7 +243,12 @@ def _sca(args: argparse.Namespace) -> int:
     output = args.output or Path(f"copper-sca-report.{args.format}")
     if output.resolve() == args.sbom_output.resolve():
         raise ReportError("--output and --sbom-output name the same file")
-    report, sbom = scan_dependencies(args.target, args.sbom, args.engine, args.install_deps)
+    if not args.quiet:
+        show_header(sys.stderr)
+    with spinner(args.quiet) as step:
+        report, sbom = scan_dependencies(
+            args.target, args.sbom, args.engine, args.install_deps, step
+        )
     _write(args.sbom_output, sbom)
     _write(output, sca_to_sarif(report) if args.format == "sarif" else sca_to_dict(report))
     if not args.quiet:
@@ -297,21 +329,28 @@ def _upload(args: argparse.Namespace) -> int:
         track_branch=args.track_branch,
         source=args.source,
     )
-    if is_dependency_report(args.report):
-        summary, added = _upload_dependencies(args, url, uri, options)
-    else:
-        if args.sbom is not None:
-            raise ReportError("--sbom only applies to dependency reports")
-        options = replace(options, files_listed=lists_scanned_files(args.report))
-        report = load_report(args.report, args.source)
-        if url:
-            client = ApiClient(url, os.environ.get("COPPER_API_TOKEN", ""))
-            summary, added = client.upload(report, options)
-        else:
-            with open_store(str(uri), os.environ.get("COPPER_MONGODB_DATABASE")) as store:
-                summary, added = upload(store, report, options)
+    with spinner() as step:
+        step("Uploading the report")
+        summary, added = _send(args, url, uri, options)
     _print_upload(summary, project, added)
     return 0
+
+
+def _send(
+    args: argparse.Namespace, url: str | None, uri: str | None, options: Options
+) -> tuple[Summary, bool]:
+    """Send a code or dependency report to the configured destination."""
+    if is_dependency_report(args.report):
+        return _upload_dependencies(args, url, uri, options)
+    if args.sbom is not None:
+        raise ReportError("--sbom only applies to dependency reports")
+    options = replace(options, files_listed=lists_scanned_files(args.report))
+    report = load_report(args.report, args.source)
+    if url:
+        client = ApiClient(url, os.environ.get("COPPER_API_TOKEN", ""))
+        return client.upload(report, options)
+    with open_store(str(uri), os.environ.get("COPPER_MONGODB_DATABASE")) as store:
+        return upload(store, report, options)
 
 
 def _upload_dependencies(
@@ -336,7 +375,12 @@ def _upload_dependencies(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run a command. Exit codes: 0 success, 1 blocked by the gate, 2 unusable input."""
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    parser = build_parser()
+    if not argv:
+        parser.print_help()
+        return 2
+    args = parser.parse_args(argv)
     try:
         commands = {"show": _show, "gate": _gate, "normalize": _normalize, "sast": _sast}
         commands["upload"] = _upload
