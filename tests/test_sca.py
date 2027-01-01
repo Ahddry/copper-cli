@@ -57,7 +57,7 @@ def test_show(capsys: pytest.CaptureFixture[str]) -> None:
     """Dependency sections are shown, and code sections are not."""
     assert main(["show", "-a", "-V", str(GRYPE), "-F", "text"]) == 0
     out = capsys.readouterr().out
-    assert "Scanner: grype 0.124.0" in out
+    assert "SCA engine: grype 0.124.0" in out
     assert "@types/demo 13.0.5" in out
     assert "CVE-2025-0001 in @types/demo 13.0.5, fixed in 13.5.9" in out
     assert "99%" in out

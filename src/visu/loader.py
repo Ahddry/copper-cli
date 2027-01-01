@@ -8,12 +8,14 @@ from visu.adapters.sarif import parse_sarif
 from visu.adapters.semgrep import parse_semgrep
 from visu.jsontools import ReportError, as_object, load_json
 from visu.model import Report, report_from_dict
-from visu.sca import ScaReport
+from visu.sca import ScaReport, sca_from_dict
 
 
 def load_any(path: Path) -> Report | ScaReport:
     """Load a code (SAST) or dependency (SCA) report."""
     data = as_object(load_json(path), str(path))
+    if data.get("kind") == "sca":
+        return sca_from_dict(data)
     if "matches" in data and "descriptor" in data:
         return parse_grype(data)
     if "findings" in data and "schema_version" not in data:
@@ -24,6 +26,8 @@ def load_any(path: Path) -> Report | ScaReport:
 def load_report(path: Path, source_root: Path | None = None) -> Report:
     """Detect the format from the content and convert the report."""
     data = as_object(load_json(path), str(path))
+    if data.get("kind") == "sca":
+        raise ReportError(f"{path}: dependency reports are not supported by this command")
     if "schema_version" in data:
         return report_from_dict(data)
     if "runs" in data:

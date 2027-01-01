@@ -27,6 +27,7 @@ class Detail(StrEnum):
     CWE = "cwe"
     FILES = "files"
     CLASSES = "classes"
+    DIRECT = "direct"
     PACKAGES = "packages"
     EXPLOITED = "exploited"
 
@@ -123,6 +124,22 @@ def _packages(findings: list[ScaFinding]) -> Section:
     return replace(ranked, note=note if findings else None, note_icon="🔧")
 
 
+def _direct(findings: list[ScaFinding]) -> Section:
+    """Count the vulnerabilities of the packages the project declares itself."""
+    values = (f"{f.package.name} {f.package.version}".strip() for f in findings if f.direct)
+    ranked = _ranked("Vulnerable direct dependencies", "Package", "🎯", values)
+    unknown = sum(f.direct is None for f in findings)
+    indirect = sum(f.direct is False for f in findings)
+    notes = []
+    if indirect:
+        notes.append(f"Vulnerabilities in other packages: {indirect}.")
+    if unknown:
+        notes.append(
+            f"Vulnerabilities where it is unknown: {unknown} (give --source, or use visu sca)."
+        )
+    return replace(ranked, note=" ".join(notes) or None, note_icon="💡")
+
+
 def _exploited(findings: list[ScaFinding]) -> Section:
     """List vulnerabilities known to be exploited, the most likely first."""
     listed = sorted((f for f in findings if f.kev), key=lambda f: -(f.epss or 0))
@@ -148,6 +165,8 @@ def _sca_section(report: ScaReport, detail: Detail) -> Section | None:
     """Optional sections that make sense for dependencies."""
     findings = [f for f in report.findings if not f.suppressed]
     match detail:
+        case Detail.DIRECT:
+            return _direct(findings)
         case Detail.PACKAGES:
             return _packages(findings)
         case Detail.EXPLOITED:

@@ -90,6 +90,21 @@ def _table(
     return "\n".join(blocks)
 
 
+def _header(report: Report | ScaReport, fmt: Format) -> str:
+    """Name the tools that produced the report, and when."""
+    tool = report.scan.tool
+    text = " ".join(filter(None, [tool.name, tool.version]))
+    label = "Scanner"
+    if isinstance(report, ScaReport):
+        label = "SCA engine"
+        if report.sbom_tool:
+            sbom = " ".join(filter(None, [report.sbom_tool.name, report.sbom_tool.version]))
+            text += f", SBOM by {sbom}"
+    if report.scan.started_at:
+        text += f", scanned on {report.scan.started_at}"
+    return f"{label}: {clean(text, fmt)}"
+
+
 def render(
     report: Report | ScaReport,
     details: Sequence[Detail],
@@ -103,10 +118,7 @@ def render(
     """
     console = fmt is Format.CONSOLE
     colour = colour and console
-    header = " ".join(filter(None, [report.scan.tool.name, report.scan.tool.version]))
-    if report.scan.started_at:
-        header += f", scanned on {report.scan.started_at}"
-    blocks = [f"{'🤖 ' if console else ''}Scanner: {clean(header, fmt)}"]
+    blocks = [f"{'🤖 ' if console else ''}{_header(report, fmt)}"]
     grid = "rounded_grid" if console else None
     blocks.append(_table(severity_section(report), fmt, colour, verbose, grid))
     sections = (detail_section(report, detail) for detail in details)
