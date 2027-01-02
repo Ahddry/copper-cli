@@ -1,0 +1,146 @@
+# copper: code (SAST) and dependency (SCA) scans.
+# Copy to .github/workflows/copper.yml. Setup: docs/ci.md of copper-cli.
+name: copper
+
+on:
+  pull_request:
+  push:
+    branches: [main] # your default branch
+  schedule:
+    - cron: '17 5 * * 1' # Mondays: new vulnerabilities appear without any code change
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ghcr.io/ahddry/copper-sast:0.23.0@sha256:81b1e8e4a137ff5ad06fbb241b2742615fc9afe8740aabceaa907b0577ca366e
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user 1001
+    env:
+      # Add --enforce to make the job fail when a limit is exceeded.
+      GATE_ARGS: --max-high 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan the code
+        id: scan
+        run: copper sast
+
+      - name: Gate
+        env:
+          COPPER_BREAK_GLASS: ${{ vars.COPPER_BREAK_GLASS }}
+        run: |
+          {
+            echo '### copper sast'
+            echo '```'
+            status=0
+            copper gate $GATE_ARGS copper-sast-report.json || status=$?
+            echo '```'
+            exit "$status"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only from the default branch, so that a pull request never changes the tracked state.
+      - name: Upload the findings
+        if: >-
+          !cancelled() && steps.scan.outcome == 'success' && github.event_name != 'pull_request'
+          && github.ref_name == github.event.repository.default_branch
+        env:
+          COPPER_API_URL: ${{ vars.COPPER_API_URL }}
+          COPPER_API_TOKEN: ${{ secrets.COPPER_API_TOKEN }}
+          COPPER_MONGODB_URI: ${{ secrets.COPPER_MONGODB_URI }}
+          COPPER_MONGODB_DATABASE: ${{ vars.COPPER_MONGODB_DATABASE }}
+          COPPER_PROJECT: ${{ vars.COPPER_PROJECT }}
+        run: |
+          export COPPER_PROJECT="${COPPER_PROJECT:-${GITHUB_REPOSITORY#*/}}"
+          copper upload copper-sast-report.json --source .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+        with:
+          name: copper-sast
+          path: copper-sast-report.json
+
+  sca:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ghcr.io/ahddry/copper-sca:0.23.0@sha256:433a11e9d3f1a99e00427c036af768ea7bf6c8966ce6396ebc096773ced12d66
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user 1001
+    env:
+      GATE_ARGS: --max-high 0 --max-kev 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Date of the vulnerability database cache
+        id: day
+        run: echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+
+      # One copy a day. Grype still checks that the restored database is recent.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /var/cache/copper/grype
+          key: grype-db-${{ steps.day.outputs.day }}
+          restore-keys: grype-db-
+
+      - name: Analyse the dependencies
+        id: scan
+        run: copper sca
+
+      - name: Gate
+        env:
+          COPPER_BREAK_GLASS: ${{ vars.COPPER_BREAK_GLASS }}
+        run: |
+          {
+            echo '### copper sca'
+            echo '```'
+            status=0
+            copper gate $GATE_ARGS copper-sca-report.json || status=$?
+            echo '```'
+            exit "$status"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only from the default branch, so that a pull request never changes the tracked state.
+      - name: Upload the findings
+        if: >-
+          !cancelled() && steps.scan.outcome == 'success' && github.event_name != 'pull_request'
+          && github.ref_name == github.event.repository.default_branch
+        env:
+          COPPER_API_URL: ${{ vars.COPPER_API_URL }}
+          COPPER_API_TOKEN: ${{ secrets.COPPER_API_TOKEN }}
+          COPPER_MONGODB_URI: ${{ secrets.COPPER_MONGODB_URI }}
+          COPPER_MONGODB_DATABASE: ${{ vars.COPPER_MONGODB_DATABASE }}
+          COPPER_PROJECT: ${{ vars.COPPER_PROJECT }}
+        run: |
+          export COPPER_PROJECT="${COPPER_PROJECT:-${GITHUB_REPOSITORY#*/}}"
+          copper upload copper-sca-report.json --sbom copper-sbom.cdx.json --source .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+        with:
+          name: copper-sca
+          path: |
+            copper-sca-report.json
+            copper-sbom.cdx.json

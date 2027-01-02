@@ -1,0 +1,63 @@
+# copper: code (SAST) and dependency (SCA) scans. NOT TESTED on a GitLab instance.
+# Copy into .gitlab-ci.yml, or include it. Setup: docs/ci.md of copper-cli.
+
+.copper:
+  stage: test
+  timeout: 30 minutes
+  variables:
+    COPPER_PROJECT: $CI_PROJECT_NAME
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+copper-sast:
+  extends: .copper
+  image:
+    name: ghcr.io/ahddry/copper-sast:0.23.0@sha256:81b1e8e4a137ff5ad06fbb241b2742615fc9afe8740aabceaa907b0577ca366e
+    # The runner clones the project as root: user 1001 could not write the reports there.
+    docker:
+      user: root
+  script:
+    - copper sast
+    # Add --enforce to make the job fail when a limit is exceeded. The findings are uploaded
+    # from the default branch only, even when the gate fails.
+    - |
+      status=0
+      copper gate --max-high 0 copper-sast-report.json || status=$?
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        copper upload copper-sast-report.json --source .
+      fi
+      exit "$status"
+  artifacts:
+    when: always
+    paths:
+      - copper-sast-report.json
+
+copper-sca:
+  extends: .copper
+  image:
+    name: ghcr.io/ahddry/copper-sca:0.23.0@sha256:433a11e9d3f1a99e00427c036af768ea7bf6c8966ce6396ebc096773ced12d66
+    docker:
+      user: root
+  variables:
+    # GitLab only caches directories of the project.
+    XDG_CACHE_HOME: $CI_PROJECT_DIR/.copper-cache
+  cache:
+    key: copper-grype-db
+    paths:
+      - .copper-cache/grype
+  script:
+    - copper sca
+    - |
+      status=0
+      copper gate --max-high 0 --max-kev 0 copper-sca-report.json || status=$?
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        copper upload copper-sca-report.json --sbom copper-sbom.cdx.json --source .
+      fi
+      exit "$status"
+  artifacts:
+    when: always
+    paths:
+      - copper-sca-report.json
+      - copper-sbom.cdx.json

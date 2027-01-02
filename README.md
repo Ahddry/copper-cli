@@ -316,3 +316,6 @@ The packages of a private repository are private. To pull them from the pipeline
 
 Change the versions at the top of the stages of the Dockerfile, then run `dockerfiles/verify-pins.sh`. It needs docker, cosign, curl, openssl and python3; it verifies the signatures and prints the digests and signing identities to copy. Dependabot proposes new digests of the base images and new versions of the actions used by the workflow.
 
+## 8. CI pipelines
+
+Templates for GitHub Actions, GitLab CI and Jenkins are in [templates](templates). Their setup, the access to the images and the break-glass are described in [docs/ci.md](docs/ci.md) (in French). Only the GitHub Actions one has been run.
