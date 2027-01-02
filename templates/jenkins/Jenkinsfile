@@ -1,0 +1,93 @@
+// copper: code (SAST) and dependency (SCA) scans. NOT TESTED on a Jenkins instance.
+// Needs a multibranch pipeline, the Docker Pipeline plugin and an agent running Docker.
+// Setup: docs/ci.md of copper-cli.
+pipeline {
+    agent none
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    triggers {
+        cron('H 5 * * 1') // Mondays: new vulnerabilities appear without any code change
+    }
+
+    parameters {
+        string(name: 'COPPER_BREAK_GLASS', defaultValue: '',
+               description: 'Reason for letting an exceeded gate through, for this build only')
+    }
+
+    environment {
+        UPLOAD_BRANCH = 'main' // your default branch
+        // Destination of the findings, none by default. Create the credentials first.
+        // COPPER_API_URL = 'https://tracking.example.org'
+        // COPPER_API_TOKEN = credentials('copper-api-token')
+        // COPPER_PROJECT = 'my-project'
+    }
+
+    stages {
+        stage('copper') {
+            parallel {
+                stage('sast') {
+                    agent {
+                        docker {
+                            image 'ghcr.io/ahddry/copper-sast:0.23.0@sha256:81b1e8e4a137ff5ad06fbb241b2742615fc9afe8740aabceaa907b0577ca366e'
+                            registryUrl 'https://ghcr.io'
+                            registryCredentialsId 'ghcr-read'
+                        }
+                    }
+                    environment {
+                        HOME = "${env.WORKSPACE}@tmp"
+                    }
+                    steps {
+                        sh 'copper sast'
+                        // Add --enforce to make the stage fail when a limit is exceeded.
+                        sh '''
+                            status=0
+                            copper gate --max-high 0 copper-sast-report.json || status=$?
+                            if [ "${BRANCH_NAME:-}" = "$UPLOAD_BRANCH" ]; then
+                                copper upload copper-sast-report.json --source .
+                            fi
+                            exit "$status"
+                        '''
+                    }
+                    post {
+                        always {
+                            archiveArtifacts artifacts: 'copper-sast-report.json', allowEmptyArchive: true
+                        }
+                    }
+                }
+                stage('sca') {
+                    agent {
+                        docker {
+                            image 'ghcr.io/ahddry/copper-sca:0.23.0@sha256:433a11e9d3f1a99e00427c036af768ea7bf6c8966ce6396ebc096773ced12d66'
+                            registryUrl 'https://ghcr.io'
+                            registryCredentialsId 'ghcr-read'
+                            // Keeps the Grype database between builds.
+                            args '-v copper-cache:/var/cache/copper'
+                        }
+                    }
+                    environment {
+                        HOME = "${env.WORKSPACE}@tmp"
+                    }
+                    steps {
+                        sh 'copper sca'
+                        sh '''
+                            status=0
+                            copper gate --max-high 0 --max-kev 0 copper-sca-report.json || status=$?
+                            if [ "${BRANCH_NAME:-}" = "$UPLOAD_BRANCH" ]; then
+                                copper upload copper-sca-report.json --sbom copper-sbom.cdx.json --source .
+                            fi
+                            exit "$status"
+                        '''
+                    }
+                    post {
+                        always {
+                            archiveArtifacts artifacts: 'copper-sca-report.json,copper-sbom.cdx.json', allowEmptyArchive: true
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
